@@ -1,0 +1,112 @@
+// stores information about NGOs registered on the platform
+
+
+package com.aoop.project.model;
+
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+@Document(collection = "ngos")
+public class NGO {
+
+    @Id
+    private String id;
+
+    private String userId;
+    private String organizationName;
+    private String registrationNumber;
+    private String contactPerson;
+    private String address;
+    private String city;
+    private String phone;
+    private String email;
+
+    public NGO() {
+    }
+
+    public NGO(String userId, String organizationName,
+               String registrationNumber, String contactPerson,
+               String address, String city, String phone,
+               String email) {
+        this.userId = userId;
+        this.organizationName = organizationName;
+        this.registrationNumber = registrationNumber;
+        this.contactPerson = contactPerson;
+        this.address = address;
+        this.city = city;
+        this.phone = phone;
+        this.email = email;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
+    }
+
+    public String getOrganizationName() {
+        return organizationName;
+    }
+
+    public void setOrganizationName(String organizationName) {
+        this.organizationName = organizationName;
+    }
+
+    public String getRegistrationNumber() {
+        return registrationNumber;
+    }
+
+    public void setRegistrationNumber(String registrationNumber) {
+        this.registrationNumber = registrationNumber;
+    }
+
+    public String getContactPerson() {
+        return contactPerson;
+    }
+
+    public void setContactPerson(String contactPerson) {
+        this.contactPerson = contactPerson;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public void setCity(String city) {
+        this.city = city;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+}
