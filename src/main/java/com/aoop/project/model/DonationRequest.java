@@ -1,5 +1,3 @@
-// represents NGOs request to collect food from the donor
-
 
 package com.aoop.project.model;
 
@@ -10,6 +8,10 @@ import java.time.LocalDateTime;
 
 @Document(collection = "donation_requests")
 public class DonationRequest {
+
+    public static final String STATUS_PENDING = "PENDING";
+    public static final String STATUS_APPROVED = "APPROVED";
+    public static final String STATUS_REJECTED = "REJECTED";
 
     @Id
     private String id;

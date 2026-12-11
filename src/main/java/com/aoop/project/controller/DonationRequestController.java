@@ -13,11 +13,10 @@ package com.aoop.project.controller;
 
 import com.aoop.project.model.DonationRequest;
 import com.aoop.project.service.DonationRequestService;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/requests")
@@ -33,26 +32,34 @@ public class DonationRequestController {
 
     // Submit a food request
     @PostMapping
-    public ResponseEntity<DonationRequest> submitRequest(
+    public ResponseEntity<?> submitRequest(
             @RequestBody DonationRequest request) {
 
-        DonationRequest savedRequest =
-                requestService.submitRequest(request);
+        try {
+            DonationRequest savedRequest =
+                    requestService.submitRequest(request);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(savedRequest);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(savedRequest);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 
     // Get all requests
     @GetMapping
-    public ResponseEntity<List<DonationRequest>> getAllRequests() {
-        return ResponseEntity.ok(
-                requestService.getAllRequests());
+    public ResponseEntity<?> getAllRequests() {
+        return ResponseEntity.ok(requestService.getAllRequests());
     }
 
     // Get requests by NGO
     @GetMapping("/ngo/{ngoId}")
-    public ResponseEntity<List<DonationRequest>> getRequestsByNGO(
+    public ResponseEntity<?> getRequestsByNGO(
             @PathVariable String ngoId) {
 
         return ResponseEntity.ok(
@@ -61,7 +68,7 @@ public class DonationRequestController {
 
     // Get requests by donor
     @GetMapping("/donor/{donorId}")
-    public ResponseEntity<List<DonationRequest>> getRequestsByDonor(
+    public ResponseEntity<?> getRequestsByDonor(
             @PathVariable String donorId) {
 
         return ResponseEntity.ok(
@@ -70,7 +77,7 @@ public class DonationRequestController {
 
     // Get requests for a donation
     @GetMapping("/donation/{donationId}")
-    public ResponseEntity<List<DonationRequest>> getRequestsByDonation(
+    public ResponseEntity<?> getRequestsByDonation(
             @PathVariable String donationId) {
 
         return ResponseEntity.ok(
@@ -79,19 +86,39 @@ public class DonationRequestController {
 
     // Approve a request
     @PutMapping("/{requestId}/approve")
-    public ResponseEntity<DonationRequest> approveRequest(
+    public ResponseEntity<?> approveRequest(
             @PathVariable String requestId) {
 
-        return ResponseEntity.ok(
-                requestService.approveRequest(requestId));
+        try {
+            return ResponseEntity.ok(
+                    requestService.approveRequest(requestId));
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 
     // Reject a request
     @PutMapping("/{requestId}/reject")
-    public ResponseEntity<DonationRequest> rejectRequest(
+    public ResponseEntity<?> rejectRequest(
             @PathVariable String requestId) {
 
-        return ResponseEntity.ok(
-                requestService.rejectRequest(requestId));
+        try {
+            return ResponseEntity.ok(
+                    requestService.rejectRequest(requestId));
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 }

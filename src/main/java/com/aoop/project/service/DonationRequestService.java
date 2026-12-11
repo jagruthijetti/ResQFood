@@ -14,8 +14,11 @@ package com.aoop.project.service;
 
 import com.aoop.project.model.DonationRequest;
 import com.aoop.project.model.FoodDonation;
+import com.aoop.project.model.NGO;
 import com.aoop.project.repository.DonationRequestRepository;
 import com.aoop.project.repository.FoodDonationRepository;
+import com.aoop.project.repository.NGORepository;
+
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -26,30 +29,70 @@ public class DonationRequestService {
 
     private final DonationRequestRepository requestRepository;
     private final FoodDonationRepository donationRepository;
+    private final NGORepository ngoRepository;
 
     public DonationRequestService(
             DonationRequestRepository requestRepository,
-            FoodDonationRepository donationRepository) {
+            FoodDonationRepository donationRepository,
+            NGORepository ngoRepository) {
 
         this.requestRepository = requestRepository;
         this.donationRepository = donationRepository;
+        this.ngoRepository = ngoRepository;
     }
 
     // Submit a food request
     public DonationRequest submitRequest(DonationRequest request) {
 
+        if (request.getDonationId() == null ||
+                request.getDonationId().isBlank()) {
+            throw new IllegalArgumentException("Donation ID is required");
+        }
+
+        if (request.getNgoId() == null ||
+                request.getNgoId().isBlank()) {
+            throw new IllegalArgumentException("NGO ID is required");
+        }
+
+        if (request.getRequestedQuantity() == null ||
+                request.getRequestedQuantity().isBlank()) {
+            throw new IllegalArgumentException("Requested quantity is required");
+        }
+
+        // Check whether the NGO exists
+        NGO ngo = ngoRepository.findById(request.getNgoId())
+                .orElseThrow(() ->
+                        new IllegalArgumentException("NGO not found"));
+
+        // Only approved NGOs can request donations
+        if (!"APPROVED".equals(ngo.getVerificationStatus())) {
+            throw new IllegalStateException(
+                    "Only approved NGOs can request food donations");
+        }
+
+        // Check whether the donation exists
         FoodDonation donation = donationRepository
                 .findById(request.getDonationId())
                 .orElseThrow(() ->
-                        new RuntimeException("Donation not found"));
+                        new IllegalArgumentException("Donation not found"));
 
-        if (!"AVAILABLE".equals(donation.getStatus())) {
-            throw new RuntimeException("Food donation is not available");
+        // Check donation availability
+        if (!FoodDonation.STATUS_AVAILABLE.equals(donation.getStatus())) {
+            throw new IllegalStateException(
+                    "Food donation is not available");
         }
 
+        if (donation.getExpiryDate() == null ||
+                !donation.getExpiryDate().isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException(
+                    "Food donation has expired");
+        }
+
+        // Set values from trusted database records
+        request.setId(null);
         request.setDonorId(donation.getDonorId());
         request.setRequestDate(LocalDateTime.now());
-        request.setStatus("PENDING");
+        request.setStatus(DonationRequest.STATUS_PENDING);
 
         return requestRepository.save(request);
     }
@@ -80,26 +123,49 @@ public class DonationRequestService {
         DonationRequest request = requestRepository
                 .findById(requestId)
                 .orElseThrow(() ->
-                        new RuntimeException("Request not found"));
+                        new IllegalArgumentException("Request not found"));
 
-        if (!"PENDING".equals(request.getStatus())) {
-            throw new RuntimeException("Request is not pending");
+        if (!DonationRequest.STATUS_PENDING.equals(request.getStatus())) {
+            throw new IllegalStateException("Request is not pending");
         }
 
         FoodDonation donation = donationRepository
                 .findById(request.getDonationId())
                 .orElseThrow(() ->
-                        new RuntimeException("Donation not found"));
+                        new IllegalArgumentException("Donation not found"));
 
-        if (!"AVAILABLE".equals(donation.getStatus())) {
-            throw new RuntimeException("Donation is no longer available");
+        if (!FoodDonation.STATUS_AVAILABLE.equals(donation.getStatus())) {
+            throw new IllegalStateException(
+                    "Donation is no longer available");
         }
 
-        request.setStatus("APPROVED");
-        donation.setStatus("CLAIMED");
+        if (donation.getExpiryDate() == null ||
+                !donation.getExpiryDate().isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException(
+                    "Food donation has expired");
+        }
+
+        // Approve the selected request
+        request.setStatus(DonationRequest.STATUS_APPROVED);
+
+        // Mark the donation as claimed
+        donation.setStatus(FoodDonation.STATUS_CLAIMED);
 
         requestRepository.save(request);
         donationRepository.save(donation);
+
+        // Reject other pending requests for the same donation
+        List<DonationRequest> otherRequests =
+                requestRepository.findByDonationId(request.getDonationId());
+
+        for (DonationRequest otherRequest : otherRequests) {
+            if (!otherRequest.getId().equals(requestId) &&
+                    DonationRequest.STATUS_PENDING.equals(otherRequest.getStatus())) {
+
+                otherRequest.setStatus(DonationRequest.STATUS_REJECTED);
+                requestRepository.save(otherRequest);
+            }
+        }
 
         return request;
     }
@@ -110,13 +176,13 @@ public class DonationRequestService {
         DonationRequest request = requestRepository
                 .findById(requestId)
                 .orElseThrow(() ->
-                        new RuntimeException("Request not found"));
+                        new IllegalArgumentException("Request not found"));
 
-        if (!"PENDING".equals(request.getStatus())) {
-            throw new RuntimeException("Request is not pending");
+        if (!DonationRequest.STATUS_PENDING.equals(request.getStatus())) {
+            throw new IllegalStateException("Request is not pending");
         }
 
-        request.setStatus("REJECTED");
+        request.setStatus(DonationRequest.STATUS_REJECTED);
 
         return requestRepository.save(request);
     }
