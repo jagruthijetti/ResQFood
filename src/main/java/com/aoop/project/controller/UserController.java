@@ -6,7 +6,9 @@ import com.aoop.project.dto.LoginRequest;
 import com.aoop.project.dto.UserResponse;
 import com.aoop.project.model.User;
 import com.aoop.project.service.UserService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,13 +26,15 @@ public class UserController {
         this.userService = userService;
     }
 
+    // User registration
     @PostMapping("/register")
-    public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest request){
+    public ResponseEntity<?> registerUser(
+            @Valid @RequestBody RegisterRequest request) {
 
         try {
             User user = new User();
 
-            user.setName(request.getName());
+            user.setName(request.getName().trim());
             user.setEmail(request.getEmail());
             user.setPassword(request.getPassword());
             user.setPhone(request.getPhone());
@@ -39,26 +43,36 @@ public class UserController {
             User savedUser = userService.registerUser(user);
 
             UserResponse response = new UserResponse(
-                    savedUser.getId(),
-                    savedUser.getName(),
-                    savedUser.getEmail(),
-                    savedUser.getPhone(),
-                    savedUser.getRole()
+                savedUser.getId(),
+                savedUser.getName(),
+                savedUser.getEmail(),
+                savedUser.getPhone(),
+                savedUser.getRole()
             );
 
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(response);
 
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (IllegalStateException e) {
+
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest()
+                    .body(e.getMessage());
         }
     }
 
+    // User login
     @PostMapping("/login")
-    public ResponseEntity<?> loginUser(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> loginUser(
+            @Valid @RequestBody LoginRequest request) {
 
         Optional<User> user = userService.loginUser(
-                request.getEmail(),
-                request.getPassword()
+            request.getEmail(),
+            request.getPassword()
         );
 
         if (user.isPresent()) {
@@ -66,11 +80,11 @@ public class UserController {
             User loggedInUser = user.get();
 
             UserResponse response = new UserResponse(
-                    loggedInUser.getId(),
-                    loggedInUser.getName(),
-                    loggedInUser.getEmail(),
-                    loggedInUser.getPhone(),
-                    loggedInUser.getRole()
+                loggedInUser.getId(),
+                loggedInUser.getName(),
+                loggedInUser.getEmail(),
+                loggedInUser.getPhone(),
+                loggedInUser.getRole()
             );
 
             return ResponseEntity.ok(response);

@@ -1,5 +1,6 @@
 //takes user ID, user name, email, password, phone number and role as parameters and creates a user object
 
+
 package com.aoop.project.model;
 
 import org.springframework.data.annotation.Id;
@@ -7,6 +8,11 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "users")
 public class User {
+
+    public static final String ROLE_DONOR = "DONOR";
+    public static final String ROLE_NGO = "NGO";
+    public static final String ROLE_VOLUNTEER = "VOLUNTEER";
+    public static final String ROLE_ADMIN = "ADMIN";
 
     @Id
     private String id;
