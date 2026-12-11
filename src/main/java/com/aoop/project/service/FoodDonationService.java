@@ -13,8 +13,10 @@ package com.aoop.project.service;
 
 import com.aoop.project.model.FoodDonation;
 import com.aoop.project.repository.FoodDonationRepository;
+
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,7 +31,33 @@ public class FoodDonationService {
 
     // Add a new food donation
     public FoodDonation addDonation(FoodDonation donation) {
-        donation.setStatus("AVAILABLE");
+
+        if (donation.getDonorId() == null ||
+                donation.getDonorId().isBlank()) {
+            throw new IllegalArgumentException("Donor ID is required");
+        }
+
+        if (donation.getFoodName() == null ||
+                donation.getFoodName().isBlank()) {
+            throw new IllegalArgumentException("Food name is required");
+        }
+
+        if (donation.getQuantity() == null ||
+                donation.getQuantity().isBlank()) {
+            throw new IllegalArgumentException("Food quantity is required");
+        }
+
+        if (donation.getExpiryDate() == null ||
+                !donation.getExpiryDate().isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Expiry date must be in the future"
+            );
+        }
+
+        // New donations always start as AVAILABLE
+        donation.setId(null);
+        donation.setStatus(FoodDonation.STATUS_AVAILABLE);
+
         return donationRepository.save(donation);
     }
 
@@ -40,7 +68,9 @@ public class FoodDonationService {
 
     // Get available donations
     public List<FoodDonation> getAvailableDonations() {
-        return donationRepository.findByStatus("AVAILABLE");
+        return donationRepository.findByStatus(
+                FoodDonation.STATUS_AVAILABLE
+        );
     }
 
     // Get donations by donor ID
@@ -53,18 +83,41 @@ public class FoodDonationService {
         return donationRepository.findById(id);
     }
 
-    // Update a donation
-    public FoodDonation updateDonation(String id, FoodDonation updatedDonation) {
+    // Update donation details
+    public FoodDonation updateDonation(
+            String id, FoodDonation updatedDonation) {
 
-        Optional<FoodDonation> existingDonation =
-                donationRepository.findById(id);
+        FoodDonation donation = donationRepository.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Donation not found")
+                );
 
-        if (existingDonation.isEmpty()) {
-            throw new RuntimeException("Donation not found");
+        // Only AVAILABLE donations can be edited
+        if (!FoodDonation.STATUS_AVAILABLE.equals(donation.getStatus())) {
+            throw new IllegalStateException(
+                    "Only available donations can be updated"
+            );
         }
 
-        FoodDonation donation = existingDonation.get();
+        if (updatedDonation.getFoodName() == null ||
+                updatedDonation.getFoodName().isBlank()) {
+            throw new IllegalArgumentException("Food name is required");
+        }
 
+        if (updatedDonation.getQuantity() == null ||
+                updatedDonation.getQuantity().isBlank()) {
+            throw new IllegalArgumentException("Food quantity is required");
+        }
+
+        if (updatedDonation.getExpiryDate() == null ||
+                !updatedDonation.getExpiryDate().isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Expiry date must be in the future"
+            );
+        }
+
+        // Update only editable fields.
+        // Donor ID and status cannot be changed here.
         donation.setFoodName(updatedDonation.getFoodName());
         donation.setDescription(updatedDonation.getDescription());
         donation.setQuantity(updatedDonation.getQuantity());
@@ -75,10 +128,18 @@ public class FoodDonationService {
         return donationRepository.save(donation);
     }
 
-    // Delete a donation
+    // Delete donation
     public void deleteDonation(String id) {
-        if (!donationRepository.existsById(id)) {
-            throw new RuntimeException("Donation not found");
+
+        FoodDonation donation = donationRepository.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Donation not found")
+                );
+
+        if (!FoodDonation.STATUS_AVAILABLE.equals(donation.getStatus())) {
+            throw new IllegalStateException(
+                    "Only available donations can be deleted"
+            );
         }
 
         donationRepository.deleteById(id);

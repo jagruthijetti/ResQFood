@@ -16,6 +16,7 @@ package com.aoop.project.controller;
 
 import com.aoop.project.model.FoodDonation;
 import com.aoop.project.service.FoodDonationService;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -36,28 +37,35 @@ public class FoodDonationController {
 
     // Add a new food donation
     @PostMapping
-    public ResponseEntity<FoodDonation> addDonation(
+    public ResponseEntity<?> addDonation(
             @RequestBody FoodDonation donation) {
 
-        FoodDonation savedDonation =
-                donationService.addDonation(donation);
+        try {
+            FoodDonation savedDonation =
+                    donationService.addDonation(donation);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(savedDonation);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(savedDonation);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     // Get all donations
     @GetMapping
     public ResponseEntity<List<FoodDonation>> getAllDonations() {
         return ResponseEntity.ok(
-                donationService.getAllDonations());
+                donationService.getAllDonations()
+        );
     }
 
     // Get available donations
     @GetMapping("/available")
     public ResponseEntity<List<FoodDonation>> getAvailableDonations() {
         return ResponseEntity.ok(
-                donationService.getAvailableDonations());
+                donationService.getAvailableDonations()
+        );
     }
 
     // Get donations by donor ID
@@ -66,7 +74,8 @@ public class FoodDonationController {
             @PathVariable String donorId) {
 
         return ResponseEntity.ok(
-                donationService.getDonationsByDonor(donorId));
+                donationService.getDonationsByDonor(donorId)
+        );
     }
 
     // Get donation by ID
@@ -83,20 +92,40 @@ public class FoodDonationController {
 
     // Update donation
     @PutMapping("/{id}")
-    public ResponseEntity<FoodDonation> updateDonation(
+    public ResponseEntity<?> updateDonation(
             @PathVariable String id,
             @RequestBody FoodDonation donation) {
 
-        return ResponseEntity.ok(
-                donationService.updateDonation(id, donation));
+        try {
+            return ResponseEntity.ok(
+                    donationService.updateDonation(id, donation)
+            );
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 
     // Delete donation
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteDonation(
+    public ResponseEntity<?> deleteDonation(
             @PathVariable String id) {
 
-        donationService.deleteDonation(id);
-        return ResponseEntity.noContent().build();
+        try {
+            donationService.deleteDonation(id);
+
+            return ResponseEntity.noContent().build();
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 }

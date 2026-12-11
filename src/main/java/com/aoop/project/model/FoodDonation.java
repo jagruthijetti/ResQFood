@@ -1,7 +1,4 @@
-//has donor ID, name of the food, description of the food, quantity of food, type of food, pickup address
-//expiry date of tehe food, and status of the food donation (available, claimed, expired, etc.)
 
-// represents food that a donor wants to donate
 package com.aoop.project.model;
 
 import org.springframework.data.annotation.Id;
@@ -11,6 +8,11 @@ import java.time.LocalDateTime;
 
 @Document(collection = "food_donations")
 public class FoodDonation {
+
+    public static final String STATUS_AVAILABLE = "AVAILABLE";
+    public static final String STATUS_CLAIMED = "CLAIMED";
+    public static final String STATUS_COMPLETED = "COMPLETED";
+    public static final String STATUS_EXPIRED = "EXPIRED";
 
     @Id
     private String id;

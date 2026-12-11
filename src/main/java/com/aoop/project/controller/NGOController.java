@@ -12,6 +12,7 @@ package com.aoop.project.controller;
 
 import com.aoop.project.model.NGO;
 import com.aoop.project.service.NGOService;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,12 +33,24 @@ public class NGOController {
 
     // Register a new NGO
     @PostMapping
-    public ResponseEntity<NGO> registerNGO(@RequestBody NGO ngo) {
+    public ResponseEntity<?> registerNGO(@RequestBody NGO ngo) {
 
-        NGO savedNGO = ngoService.registerNGO(ngo);
+        try {
+            NGO savedNGO = ngoService.registerNGO(ngo);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(savedNGO);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(savedNGO);
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest()
+                    .body(e.getMessage());
+
+        } catch (IllegalStateException e) {
+
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 
     // Get all NGOs
@@ -73,6 +86,7 @@ public class NGOController {
             @PathVariable String city) {
 
         return ResponseEntity.ok(
-                ngoService.getNGOsByCity(city));
+                ngoService.getNGOsByCity(city)
+        );
     }
 }

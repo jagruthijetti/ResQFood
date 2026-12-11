@@ -9,6 +9,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document(collection = "ngos")
 public class NGO {
 
+    public static final String VERIFICATION_PENDING = "PENDING";
+    public static final String VERIFICATION_APPROVED = "APPROVED";
+    public static final String VERIFICATION_REJECTED = "REJECTED";
+
     @Id
     private String id;
 
@@ -20,6 +24,7 @@ public class NGO {
     private String city;
     private String phone;
     private String email;
+    private String verificationStatus;
 
     public NGO() {
     }
@@ -36,6 +41,7 @@ public class NGO {
         this.city = city;
         this.phone = phone;
         this.email = email;
+        this.verificationStatus = VERIFICATION_PENDING;
     }
 
     public String getId() {
@@ -108,5 +114,13 @@ public class NGO {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getVerificationStatus() {
+        return verificationStatus;
+    }
+
+    public void setVerificationStatus(String verificationStatus) {
+        this.verificationStatus = verificationStatus;
     }
 }
