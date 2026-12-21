@@ -11,6 +11,10 @@ public class Volunteer {
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
 
+    public static final String VERIFICATION_PENDING = STATUS_PENDING;
+    public static final String VERIFICATION_APPROVED = STATUS_APPROVED;
+    public static final String VERIFICATION_REJECTED = STATUS_REJECTED;
+
     @Id
     private String id;
 
@@ -26,10 +30,12 @@ public class Volunteer {
     public Volunteer() {
     }
 
-    public Volunteer(String userId, String fullName,
-                     String phone, String city,
-                     String address, String availability,
-                     String vehicleType) {
+    public Volunteer(String id, String userId, String fullName,
+            String phone, String city, String address,
+            String availability, String vehicleType,
+            String verificationStatus) {
+
+        this.id = id;
         this.userId = userId;
         this.fullName = fullName;
         this.phone = phone;
@@ -37,7 +43,7 @@ public class Volunteer {
         this.address = address;
         this.availability = availability;
         this.vehicleType = vehicleType;
-        this.verificationStatus = STATUS_PENDING;
+        this.verificationStatus = verificationStatus;
     }
 
     public String getId() {

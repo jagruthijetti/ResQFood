@@ -1,11 +1,12 @@
 
 package com.aoop.project.repository;
 
-import com.aoop.project.model.Volunteer;
-import org.springframework.data.mongodb.repository.MongoRepository;
-
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.data.mongodb.repository.MongoRepository;
+
+import com.aoop.project.model.Volunteer;
 
 public interface VolunteerRepository
         extends MongoRepository<Volunteer, String> {
@@ -17,4 +18,5 @@ public interface VolunteerRepository
     List<Volunteer> findByVerificationStatus(String verificationStatus);
 
     boolean existsByUserId(String userId);
+
 }
