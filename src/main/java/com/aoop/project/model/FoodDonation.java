@@ -1,10 +1,10 @@
 
 package com.aoop.project.model;
 
+import java.time.LocalDateTime;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
-
-import java.time.LocalDateTime;
 
 @Document(collection = "food_donations")
 public class FoodDonation {
@@ -29,10 +29,11 @@ public class FoodDonation {
     public FoodDonation() {
     }
 
-    public FoodDonation(String donorId, String foodName,
-                        String description, String quantity,
-                        String foodType, String pickupAddress,
-                        LocalDateTime expiryDate, String status) {
+    public FoodDonation(String id, String donorId, String foodName,
+            String description, String quantity, String foodType,
+            String pickupAddress, LocalDateTime expiryDate, String status) {
+
+        this.id = id;
         this.donorId = donorId;
         this.foodName = foodName;
         this.description = description;

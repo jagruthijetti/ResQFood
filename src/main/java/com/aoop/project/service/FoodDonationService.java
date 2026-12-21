@@ -8,17 +8,15 @@
 - Delete donations
 */
 
-
 package com.aoop.project.service;
-
-import com.aoop.project.model.FoodDonation;
-import com.aoop.project.repository.FoodDonationRepository;
-
-import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+
+import com.aoop.project.model.FoodDonation;
+import com.aoop.project.repository.FoodDonationRepository;
 
 @Service
 public class FoodDonationService {
@@ -29,8 +27,8 @@ public class FoodDonationService {
         this.donationRepository = donationRepository;
     }
 
-    // Add a new food donation
-    public FoodDonation addDonation(FoodDonation donation) {
+    // Validate donation details
+    private void validateDonation(FoodDonation donation) {
 
         if (donation.getDonorId() == null ||
                 donation.getDonorId().isBlank()) {
@@ -44,18 +42,48 @@ public class FoodDonationService {
 
         if (donation.getQuantity() == null ||
                 donation.getQuantity().isBlank()) {
-            throw new IllegalArgumentException("Food quantity is required");
+            throw new IllegalArgumentException("Quantity is required");
+        }
+
+        try {
+            double quantity = Double.parseDouble(donation.getQuantity());
+
+            if (!Double.isFinite(quantity) || quantity <= 0) {
+                throw new IllegalArgumentException(
+                        "Quantity must be a positive number");
+            }
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(
+                    "Quantity must be a valid number");
+        }
+
+        if (donation.getFoodType() == null ||
+                donation.getFoodType().isBlank()) {
+            throw new IllegalArgumentException("Food type is required");
+        }
+
+        if (donation.getPickupAddress() == null ||
+                donation.getPickupAddress().isBlank()) {
+            throw new IllegalArgumentException("Pickup address is required");
         }
 
         if (donation.getExpiryDate() == null ||
                 !donation.getExpiryDate().isAfter(LocalDateTime.now())) {
             throw new IllegalArgumentException(
-                    "Expiry date must be in the future"
-            );
+                    "Expiry date must be in the future");
         }
+    }
 
-        // New donations always start as AVAILABLE
+    // Add a new food donation
+    public FoodDonation addDonation(FoodDonation donation) {
+
+        validateDonation(donation);
+
         donation.setId(null);
+        donation.setFoodName(donation.getFoodName().trim());
+        donation.setQuantity(donation.getQuantity().trim());
+        donation.setFoodType(donation.getFoodType().trim());
+        donation.setPickupAddress(donation.getPickupAddress().trim());
         donation.setStatus(FoodDonation.STATUS_AVAILABLE);
 
         return donationRepository.save(donation);
@@ -68,80 +96,64 @@ public class FoodDonationService {
 
     // Get available donations
     public List<FoodDonation> getAvailableDonations() {
-        return donationRepository.findByStatus(
-                FoodDonation.STATUS_AVAILABLE
-        );
+
+        List<FoodDonation> donations =
+                donationRepository.findByStatus(FoodDonation.STATUS_AVAILABLE);
+
+        LocalDateTime now = LocalDateTime.now();
+
+        return donations.stream()
+                .filter(donation -> donation.getExpiryDate() != null)
+                .filter(donation -> donation.getExpiryDate().isAfter(now))
+                .toList();
     }
 
-    // Get donations by donor ID
+    // Get donations by donor
     public List<FoodDonation> getDonationsByDonor(String donorId) {
         return donationRepository.findByDonorId(donorId);
     }
 
     // Get donation by ID
-    public Optional<FoodDonation> getDonationById(String id) {
-        return donationRepository.findById(id);
-    }
+    public FoodDonation getDonationById(String id) {
 
-    // Update donation details
-    public FoodDonation updateDonation(
-            String id, FoodDonation updatedDonation) {
-
-        FoodDonation donation = donationRepository.findById(id)
+        return donationRepository.findById(id)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Donation not found")
-                );
-
-        // Only AVAILABLE donations can be edited
-        if (!FoodDonation.STATUS_AVAILABLE.equals(donation.getStatus())) {
-            throw new IllegalStateException(
-                    "Only available donations can be updated"
-            );
-        }
-
-        if (updatedDonation.getFoodName() == null ||
-                updatedDonation.getFoodName().isBlank()) {
-            throw new IllegalArgumentException("Food name is required");
-        }
-
-        if (updatedDonation.getQuantity() == null ||
-                updatedDonation.getQuantity().isBlank()) {
-            throw new IllegalArgumentException("Food quantity is required");
-        }
-
-        if (updatedDonation.getExpiryDate() == null ||
-                !updatedDonation.getExpiryDate().isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException(
-                    "Expiry date must be in the future"
-            );
-        }
-
-        // Update only editable fields.
-        // Donor ID and status cannot be changed here.
-        donation.setFoodName(updatedDonation.getFoodName());
-        donation.setDescription(updatedDonation.getDescription());
-        donation.setQuantity(updatedDonation.getQuantity());
-        donation.setFoodType(updatedDonation.getFoodType());
-        donation.setPickupAddress(updatedDonation.getPickupAddress());
-        donation.setExpiryDate(updatedDonation.getExpiryDate());
-
-        return donationRepository.save(donation);
+                        new IllegalArgumentException("Donation not found"));
     }
 
-    // Delete donation
+    // Update an existing donation
+    public FoodDonation updateDonation(String id, FoodDonation updatedDonation) {
+
+        FoodDonation existingDonation = getDonationById(id);
+
+        if (!FoodDonation.STATUS_AVAILABLE.equals(existingDonation.getStatus())) {
+            throw new IllegalStateException(
+                    "Only available donations can be updated");
+        }
+
+        validateDonation(updatedDonation);
+
+        existingDonation.setFoodName(updatedDonation.getFoodName().trim());
+        existingDonation.setDescription(updatedDonation.getDescription());
+        existingDonation.setQuantity(updatedDonation.getQuantity().trim());
+        existingDonation.setFoodType(updatedDonation.getFoodType().trim());
+        existingDonation.setPickupAddress(
+                updatedDonation.getPickupAddress().trim());
+        existingDonation.setExpiryDate(updatedDonation.getExpiryDate());
+
+        return donationRepository.save(existingDonation);
+    }
+
+    // Delete a donation
     public void deleteDonation(String id) {
 
-        FoodDonation donation = donationRepository.findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Donation not found")
-                );
+        FoodDonation donation = getDonationById(id);
 
         if (!FoodDonation.STATUS_AVAILABLE.equals(donation.getStatus())) {
             throw new IllegalStateException(
-                    "Only available donations can be deleted"
-            );
+                    "Only available donations can be deleted");
         }
 
-        donationRepository.deleteById(id);
+        donationRepository.delete(donation);
     }
 }

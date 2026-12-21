@@ -14,19 +14,24 @@ It will provide APIs to:
 
 package com.aoop.project.controller;
 
-import com.aoop.project.model.FoodDonation;
-import com.aoop.project.service.FoodDonationService;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Optional;
+import com.aoop.project.model.FoodDonation;
+import com.aoop.project.service.FoodDonationService;
 
 @RestController
 @RequestMapping("/api/donations")
-@CrossOrigin(origins = "*")
 public class FoodDonationController {
 
     private final FoodDonationService donationService;
@@ -35,47 +40,36 @@ public class FoodDonationController {
         this.donationService = donationService;
     }
 
-    // Add a new food donation
+    // Add donation
     @PostMapping
-    public ResponseEntity<?> addDonation(
+    public ResponseEntity<FoodDonation> addDonation(
             @RequestBody FoodDonation donation) {
 
-        try {
-            FoodDonation savedDonation =
-                    donationService.addDonation(donation);
-
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(savedDonation);
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(donationService.addDonation(donation));
     }
 
     // Get all donations
     @GetMapping
     public ResponseEntity<List<FoodDonation>> getAllDonations() {
-        return ResponseEntity.ok(
-                donationService.getAllDonations()
-        );
+
+        return ResponseEntity.ok(donationService.getAllDonations());
     }
 
     // Get available donations
     @GetMapping("/available")
     public ResponseEntity<List<FoodDonation>> getAvailableDonations() {
-        return ResponseEntity.ok(
-                donationService.getAvailableDonations()
-        );
+
+        return ResponseEntity.ok(donationService.getAvailableDonations());
     }
 
-    // Get donations by donor ID
+    // Get donations by donor
     @GetMapping("/donor/{donorId}")
     public ResponseEntity<List<FoodDonation>> getDonationsByDonor(
             @PathVariable String donorId) {
 
         return ResponseEntity.ok(
-                donationService.getDonationsByDonor(donorId)
-        );
+                donationService.getDonationsByDonor(donorId));
     }
 
     // Get donation by ID
@@ -83,49 +77,26 @@ public class FoodDonationController {
     public ResponseEntity<FoodDonation> getDonationById(
             @PathVariable String id) {
 
-        Optional<FoodDonation> donation =
-                donationService.getDonationById(id);
-
-        return donation.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ok(donationService.getDonationById(id));
     }
 
     // Update donation
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateDonation(
+    public ResponseEntity<FoodDonation> updateDonation(
             @PathVariable String id,
             @RequestBody FoodDonation donation) {
 
-        try {
-            return ResponseEntity.ok(
-                    donationService.updateDonation(id, donation)
-            );
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.ok(
+                donationService.updateDonation(id, donation));
     }
 
     // Delete donation
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteDonation(
+    public ResponseEntity<String> deleteDonation(
             @PathVariable String id) {
 
-        try {
-            donationService.deleteDonation(id);
+        donationService.deleteDonation(id);
 
-            return ResponseEntity.noContent().build();
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
-
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.ok("Donation deleted successfully");
     }
 }
