@@ -1,14 +1,15 @@
-// manages food requests submitted by the NGOs
-
 package com.aoop.project.repository;
-
-import com.aoop.project.model.DonationRequest;
-import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 
+import org.springframework.data.mongodb.repository.MongoRepository;
+
+import com.aoop.project.model.DonationRequest;
+
 public interface DonationRequestRepository
         extends MongoRepository<DonationRequest, String> {
+
+    List<DonationRequest> findByStatus(String status);
 
     List<DonationRequest> findByNgoId(String ngoId);
 
@@ -16,5 +17,14 @@ public interface DonationRequestRepository
 
     List<DonationRequest> findByDonationId(String donationId);
 
-    List<DonationRequest> findByStatus(String status);
+    boolean existsByDonationIdAndNgoIdAndStatus(
+            String donationId,
+            String ngoId,
+            String status
+    );
+
+    List<DonationRequest> findByDonationIdAndStatus(
+            String donationId,
+            String status
+    );
 }

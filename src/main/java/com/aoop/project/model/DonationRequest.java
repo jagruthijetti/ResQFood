@@ -1,17 +1,13 @@
 
 package com.aoop.project.model;
 
+import java.time.LocalDateTime;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.time.LocalDateTime;
-
 @Document(collection = "donation_requests")
 public class DonationRequest {
-
-    public static final String STATUS_PENDING = "PENDING";
-    public static final String STATUS_APPROVED = "APPROVED";
-    public static final String STATUS_REJECTED = "REJECTED";
 
     @Id
     private String id;
@@ -24,20 +20,11 @@ public class DonationRequest {
     private LocalDateTime requestDate;
     private String status;
 
-    public DonationRequest() {
-    }
+    public static final String STATUS_PENDING = "PENDING";
+    public static final String STATUS_APPROVED = "APPROVED";
+    public static final String STATUS_REJECTED = "REJECTED";
 
-    public DonationRequest(String donationId, String ngoId,
-                           String donorId, String requestedQuantity,
-                           String message, LocalDateTime requestDate,
-                           String status) {
-        this.donationId = donationId;
-        this.ngoId = ngoId;
-        this.donorId = donorId;
-        this.requestedQuantity = requestedQuantity;
-        this.message = message;
-        this.requestDate = requestDate;
-        this.status = status;
+    public DonationRequest() {
     }
 
     public String getId() {
