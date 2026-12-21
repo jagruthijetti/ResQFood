@@ -1,0 +1,43 @@
+
+@baseUrl = http://localhost:8080
+@token = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YjI4YzE2NzJkMjA1OWM0ZTEwYTIxYzgiLCJyb2xlIjoiRE9OT1IiLCJpc3MiOiJyZXNxZm9vZCIsImV4cCI6MTc5NzkxOTY2MiwiaWF0IjoxNzk3ODMzMjYyLCJlbWFpbCI6InRlc3Rkb25vckBnbWFpbC5jb20iLCJhdXRob3JpdGllcyI6WyJET05PUiJdfQ.-M7pVc1xfM-YcuLEuL8ZzDtiijIZfL_vFsaEBZCIU_I
+### REGISTER TEST DONOR
+POST http://localhost:8080/api/users/register
+Content-Type: application/json
+
+{
+    "name": "Test Donor",
+    "email": "testdonor@gmail.com",
+    "password": "TestDonor@123",
+    "phone": "9876543210",
+    "role": "DONOR"
+}
+
+
+### 2. LOGIN TEST DONOR
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "testdonor@gmail.com",
+    "password": "TestDonor@123"
+}
+
+
+### 3. TEST PROTECTED API WITHOUT TOKEN
+GET {{baseUrl}}/api/donations
+
+
+### 4. TEST PROTECTED API WITH TOKEN
+GET {{baseUrl}}/api/donations
+Authorization: Bearer {{token}}
+
+
+### 5. LOGIN WITH INCORRECT PASSWORD
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "testdonor@gmail.com",
+    "password": "WrongPassword@123"
+}
