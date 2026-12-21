@@ -1,5 +1,3 @@
-// stores information about NGOs registered on the platform
-
 
 package com.aoop.project.model;
 
@@ -9,9 +7,14 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document(collection = "ngos")
 public class NGO {
 
-    public static final String VERIFICATION_PENDING = "PENDING";
-    public static final String VERIFICATION_APPROVED = "APPROVED";
-    public static final String VERIFICATION_REJECTED = "REJECTED";
+    public static final String STATUS_PENDING = "PENDING";
+    public static final String STATUS_APPROVED = "APPROVED";
+    public static final String STATUS_REJECTED = "REJECTED";
+
+    // Compatibility constants used by existing services
+    public static final String VERIFICATION_PENDING = STATUS_PENDING;
+    public static final String VERIFICATION_APPROVED = STATUS_APPROVED;
+    public static final String VERIFICATION_REJECTED = STATUS_REJECTED;
 
     @Id
     private String id;
@@ -29,10 +32,11 @@ public class NGO {
     public NGO() {
     }
 
-    public NGO(String userId, String organizationName,
-               String registrationNumber, String contactPerson,
-               String address, String city, String phone,
-               String email) {
+    public NGO(String id, String userId, String organizationName,
+            String registrationNumber, String contactPerson,
+            String address, String city, String phone,
+            String email, String verificationStatus) {
+        this.id = id;
         this.userId = userId;
         this.organizationName = organizationName;
         this.registrationNumber = registrationNumber;
@@ -41,7 +45,7 @@ public class NGO {
         this.city = city;
         this.phone = phone;
         this.email = email;
-        this.verificationStatus = VERIFICATION_PENDING;
+        this.verificationStatus = verificationStatus;
     }
 
     public String getId() {
