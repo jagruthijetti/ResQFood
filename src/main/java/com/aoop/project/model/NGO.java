@@ -11,7 +11,6 @@ public class NGO {
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
 
-    // Compatibility constants used by existing services
     public static final String VERIFICATION_PENDING = STATUS_PENDING;
     public static final String VERIFICATION_APPROVED = STATUS_APPROVED;
     public static final String VERIFICATION_REJECTED = STATUS_REJECTED;
@@ -36,6 +35,7 @@ public class NGO {
             String registrationNumber, String contactPerson,
             String address, String city, String phone,
             String email, String verificationStatus) {
+
         this.id = id;
         this.userId = userId;
         this.organizationName = organizationName;

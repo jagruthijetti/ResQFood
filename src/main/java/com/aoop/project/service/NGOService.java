@@ -12,16 +12,15 @@ It will allow us to:
 
 package com.aoop.project.service;
 
+import java.util.List;
+import java.util.regex.Pattern;
+
+import org.springframework.stereotype.Service;
+
 import com.aoop.project.model.NGO;
 import com.aoop.project.model.User;
 import com.aoop.project.repository.NGORepository;
 import com.aoop.project.repository.UserRepository;
-
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
 
 @Service
 public class NGOService {
@@ -29,14 +28,19 @@ public class NGOService {
     private final NGORepository ngoRepository;
     private final UserRepository userRepository;
 
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+
+    private static final Pattern PHONE_PATTERN =
+            Pattern.compile("^[0-9]{10}$");
+
     public NGOService(NGORepository ngoRepository,
-                      UserRepository userRepository) {
+            UserRepository userRepository) {
         this.ngoRepository = ngoRepository;
         this.userRepository = userRepository;
     }
 
-    // Register a new NGO profile
-    public NGO registerNGO(NGO ngo) {
+    private void validateNGO(NGO ngo) {
 
         if (ngo.getUserId() == null || ngo.getUserId().isBlank()) {
             throw new IllegalArgumentException("User ID is required");
@@ -45,69 +49,109 @@ public class NGOService {
         if (ngo.getOrganizationName() == null ||
                 ngo.getOrganizationName().isBlank()) {
             throw new IllegalArgumentException(
-                    "Organization name is required"
-            );
+                    "Organization name is required");
         }
 
-        // Check whether the linked user exists
+        if (ngo.getRegistrationNumber() == null ||
+                ngo.getRegistrationNumber().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Registration number is required");
+        }
+
+        if (ngo.getContactPerson() == null ||
+                ngo.getContactPerson().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Contact person is required");
+        }
+
+        if (ngo.getAddress() == null || ngo.getAddress().isBlank()) {
+            throw new IllegalArgumentException("Address is required");
+        }
+
+        if (ngo.getCity() == null || ngo.getCity().isBlank()) {
+            throw new IllegalArgumentException("City is required");
+        }
+
+        if (ngo.getPhone() == null ||
+                !PHONE_PATTERN.matcher(ngo.getPhone().trim()).matches()) {
+            throw new IllegalArgumentException(
+                    "Phone number must contain exactly 10 digits");
+        }
+
+        if (ngo.getEmail() == null ||
+                !EMAIL_PATTERN.matcher(ngo.getEmail().trim()).matches()) {
+            throw new IllegalArgumentException(
+                    "Please provide a valid email address");
+        }
+    }
+
+    // Register NGO profile
+    public NGO createNGO(NGO ngo) {
+
+        validateNGO(ngo);
+
         User user = userRepository.findById(ngo.getUserId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Registered user not found"
-                        )
-                );
+                        new IllegalArgumentException("User not found"));
 
-        // Only users with NGO role can create NGO profiles
         if (!User.ROLE_NGO.equals(user.getRole())) {
             throw new IllegalArgumentException(
-                    "Only users registered with the NGO role can create NGO profiles"
-            );
+                    "The selected user is not registered as an NGO");
         }
 
-        // Prevent duplicate NGO profiles for the same user
         if (ngoRepository.findByUserId(ngo.getUserId()).isPresent()) {
-            throw new IllegalStateException(
-                    "NGO profile already registered for this user"
-            );
+            throw new IllegalArgumentException(
+                    "An NGO profile already exists for this user");
         }
 
-        // Normalize email
-        if (ngo.getEmail() != null) {
-            ngo.setEmail(
-                    ngo.getEmail().trim().toLowerCase(Locale.ROOT)
-            );
+        String email = ngo.getEmail().trim().toLowerCase();
+        String registrationNumber =
+                ngo.getRegistrationNumber().trim().toUpperCase();
+
+        if (ngoRepository.findByEmail(email).isPresent()) {
+            throw new IllegalArgumentException(
+                    "An NGO with this email already exists");
         }
 
-        // Prevent duplicate NGO email
-        if (ngo.getEmail() != null &&
-                ngoRepository.findByEmail(ngo.getEmail()).isPresent()) {
-            throw new IllegalStateException(
-                    "NGO email already registered"
-            );
+        if (ngoRepository.findByRegistrationNumber(registrationNumber)
+                .isPresent()) {
+            throw new IllegalArgumentException(
+                    "This registration number is already registered");
         }
 
-        // New NGO profiles always require admin verification
         ngo.setId(null);
-        ngo.setVerificationStatus(NGO.VERIFICATION_PENDING);
+        ngo.setOrganizationName(ngo.getOrganizationName().trim());
+        ngo.setRegistrationNumber(registrationNumber);
+        ngo.setContactPerson(ngo.getContactPerson().trim());
+        ngo.setAddress(ngo.getAddress().trim());
+        ngo.setCity(ngo.getCity().trim());
+        ngo.setPhone(ngo.getPhone().trim());
+        ngo.setEmail(email);
+
+        // NGO verification must be performed by an admin
+        ngo.setVerificationStatus(NGO.STATUS_PENDING);
 
         return ngoRepository.save(ngo);
     }
 
+    // Get all NGOs
+    public List<NGO> getAllNGOs() {
+        return ngoRepository.findAll();
+    }
+
     // Get NGO by ID
-    public Optional<NGO> getNGOById(String id) {
-        return ngoRepository.findById(id);
+    public NGO getNGOById(String id) {
+        return ngoRepository.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("NGO not found"));
     }
 
     // Get NGO by user ID
-    public Optional<NGO> getNGOByUserId(String userId) {
-        return ngoRepository.findByUserId(userId);
-    }
-
-    // Get NGO by email
-    public Optional<NGO> getNGOByEmail(String email) {
-        return ngoRepository.findByEmail(
-                email.trim().toLowerCase(Locale.ROOT)
-        );
+    public NGO getNGOByUserId(String userId) {
+        return ngoRepository.findByUserId(userId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "NGO profile not found for this user"));
     }
 
     // Get NGOs by city
@@ -115,8 +159,17 @@ public class NGOService {
         return ngoRepository.findByCity(city);
     }
 
-    // Get all NGOs
-    public List<NGO> getAllNGOs() {
-        return ngoRepository.findAll();
+    // Get NGOs by verification status
+    public List<NGO> getNGOsByVerificationStatus(String status) {
+
+        if (!List.of(
+                NGO.STATUS_PENDING,
+                NGO.STATUS_APPROVED,
+                NGO.STATUS_REJECTED).contains(status)) {
+            throw new IllegalArgumentException(
+                    "Invalid NGO verification status");
+        }
+
+        return ngoRepository.findByVerificationStatus(status);
     }
 }

@@ -10,19 +10,22 @@ It will allow us to:
 
 package com.aoop.project.controller;
 
-import com.aoop.project.model.NGO;
-import com.aoop.project.service.NGOService;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Optional;
+import com.aoop.project.model.NGO;
+import com.aoop.project.service.NGOService;
 
 @RestController
 @RequestMapping("/api/ngos")
-@CrossOrigin(origins = "*")
 public class NGOController {
 
     private final NGOService ngoService;
@@ -31,26 +34,11 @@ public class NGOController {
         this.ngoService = ngoService;
     }
 
-    // Register a new NGO
+    // Create NGO profile
     @PostMapping
-    public ResponseEntity<?> registerNGO(@RequestBody NGO ngo) {
-
-        try {
-            NGO savedNGO = ngoService.registerNGO(ngo);
-
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(savedNGO);
-
-        } catch (IllegalArgumentException e) {
-
-            return ResponseEntity.badRequest()
-                    .body(e.getMessage());
-
-        } catch (IllegalStateException e) {
-
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+    public ResponseEntity<NGO> createNGO(@RequestBody NGO ngo) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ngoService.createNGO(ngo));
     }
 
     // Get all NGOs
@@ -62,31 +50,28 @@ public class NGOController {
     // Get NGO by ID
     @GetMapping("/{id}")
     public ResponseEntity<NGO> getNGOById(@PathVariable String id) {
-
-        Optional<NGO> ngo = ngoService.getNGOById(id);
-
-        return ngo.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ok(ngoService.getNGOById(id));
     }
 
     // Get NGO by user ID
     @GetMapping("/user/{userId}")
     public ResponseEntity<NGO> getNGOByUserId(
             @PathVariable String userId) {
-
-        Optional<NGO> ngo = ngoService.getNGOByUserId(userId);
-
-        return ngo.map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        return ResponseEntity.ok(ngoService.getNGOByUserId(userId));
     }
 
     // Get NGOs by city
     @GetMapping("/city/{city}")
     public ResponseEntity<List<NGO>> getNGOsByCity(
             @PathVariable String city) {
+        return ResponseEntity.ok(ngoService.getNGOsByCity(city));
+    }
 
+    // Get NGOs by verification status
+    @GetMapping("/status/{status}")
+    public ResponseEntity<List<NGO>> getNGOsByVerificationStatus(
+            @PathVariable String status) {
         return ResponseEntity.ok(
-                ngoService.getNGOsByCity(city)
-        );
+                ngoService.getNGOsByVerificationStatus(status));
     }
 }
