@@ -1,18 +1,17 @@
 
 package com.aoop.project.controller;
 
-import com.aoop.project.model.Delivery;
-import com.aoop.project.service.DeliveryService;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import com.aoop.project.model.Delivery;
+import com.aoop.project.service.DeliveryService;
 
 @RestController
 @RequestMapping("/api/deliveries")
-@CrossOrigin(origins = "*")
 public class DeliveryController {
 
     private final DeliveryService deliveryService;
@@ -21,26 +20,13 @@ public class DeliveryController {
         this.deliveryService = deliveryService;
     }
 
-    // Create delivery from an approved request
+    // Create delivery
     @PostMapping("/request/{requestId}")
-    public ResponseEntity<?> createDelivery(
+    public ResponseEntity<Delivery> createDelivery(
             @PathVariable String requestId) {
 
-        try {
-            Delivery delivery =
-                    deliveryService.createDelivery(requestId);
-
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(delivery);
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(deliveryService.createDelivery(requestId));
     }
 
     // Get all deliveries
@@ -59,17 +45,11 @@ public class DeliveryController {
 
     // Get delivery by ID
     @GetMapping("/{id}")
-    public ResponseEntity<?> getDeliveryById(
+    public ResponseEntity<Delivery> getDeliveryById(
             @PathVariable String id) {
 
-        try {
-            return ResponseEntity.ok(
-                    deliveryService.getDeliveryById(id));
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.ok(
+                deliveryService.getDeliveryById(id));
     }
 
     // Get deliveries by volunteer
@@ -99,88 +79,43 @@ public class DeliveryController {
                 deliveryService.getDeliveriesByDonor(donorId));
     }
 
-    // Volunteer accepts delivery
+    // Accept delivery
     @PutMapping("/{deliveryId}/accept/{volunteerId}")
-    public ResponseEntity<?> acceptDelivery(
+    public ResponseEntity<Delivery> acceptDelivery(
             @PathVariable String deliveryId,
             @PathVariable String volunteerId) {
 
-        try {
-            return ResponseEntity.ok(
-                    deliveryService.acceptDelivery(
-                            deliveryId, volunteerId));
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.ok(
+                deliveryService.acceptDelivery(deliveryId, volunteerId));
     }
 
-    // Volunteer confirms pickup
+    // Mark as picked up
     @PutMapping("/{deliveryId}/pickup/{volunteerId}")
-    public ResponseEntity<?> markAsPickedUp(
+    public ResponseEntity<Delivery> markAsPickedUp(
             @PathVariable String deliveryId,
             @PathVariable String volunteerId) {
 
-        try {
-            return ResponseEntity.ok(
-                    deliveryService.markAsPickedUp(
-                            deliveryId, volunteerId));
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.ok(
+                deliveryService.markAsPickedUp(deliveryId, volunteerId));
     }
 
-    // Volunteer confirms transit
+    // Mark as in transit
     @PutMapping("/{deliveryId}/transit/{volunteerId}")
-    public ResponseEntity<?> markAsInTransit(
+    public ResponseEntity<Delivery> markAsInTransit(
             @PathVariable String deliveryId,
             @PathVariable String volunteerId) {
 
-        try {
-            return ResponseEntity.ok(
-                    deliveryService.markAsInTransit(
-                            deliveryId, volunteerId));
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.ok(
+                deliveryService.markAsInTransit(deliveryId, volunteerId));
     }
 
-    // Volunteer confirms delivery completion
+    // Complete delivery
     @PutMapping("/{deliveryId}/complete/{volunteerId}")
-    public ResponseEntity<?> completeDelivery(
+    public ResponseEntity<Delivery> completeDelivery(
             @PathVariable String deliveryId,
             @PathVariable String volunteerId) {
 
-        try {
-            return ResponseEntity.ok(
-                    deliveryService.completeDelivery(
-                            deliveryId, volunteerId));
-
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(e.getMessage());
-        }
+        return ResponseEntity.ok(
+                deliveryService.completeDelivery(deliveryId, volunteerId));
     }
 }
-

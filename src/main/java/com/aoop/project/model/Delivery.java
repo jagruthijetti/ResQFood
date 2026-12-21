@@ -1,20 +1,13 @@
 
 package com.aoop.project.model;
 
+import java.time.LocalDateTime;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.time.LocalDateTime;
-
 @Document(collection = "deliveries")
 public class Delivery {
-
-    public static final String STATUS_AVAILABLE = "AVAILABLE";
-    public static final String STATUS_ASSIGNED = "ASSIGNED";
-    public static final String STATUS_PICKED_UP = "PICKED_UP";
-    public static final String STATUS_IN_TRANSIT = "IN_TRANSIT";
-    public static final String STATUS_DELIVERED = "DELIVERED";
-    public static final String STATUS_CANCELLED = "CANCELLED";
 
     @Id
     private String id;
@@ -33,6 +26,13 @@ public class Delivery {
     private LocalDateTime deliveredDate;
 
     private String status;
+
+    public static final String STATUS_AVAILABLE = "AVAILABLE";
+    public static final String STATUS_ASSIGNED = "ASSIGNED";
+    public static final String STATUS_PICKED_UP = "PICKED_UP";
+    public static final String STATUS_IN_TRANSIT = "IN_TRANSIT";
+    public static final String STATUS_DELIVERED = "DELIVERED";
+    public static final String STATUS_CANCELLED = "CANCELLED";
 
     public Delivery() {
     }

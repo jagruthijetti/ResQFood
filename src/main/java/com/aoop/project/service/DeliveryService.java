@@ -1,6 +1,16 @@
 
 package com.aoop.project.service;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.stereotype.Service;
+
 import com.aoop.project.model.Delivery;
 import com.aoop.project.model.DonationRequest;
 import com.aoop.project.model.FoodDonation;
@@ -12,17 +22,6 @@ import com.aoop.project.repository.DonationRequestRepository;
 import com.aoop.project.repository.FoodDonationRepository;
 import com.aoop.project.repository.NGORepository;
 import com.aoop.project.repository.VolunteerRepository;
-
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.FindAndModifyOptions;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
-
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 public class DeliveryService {
@@ -50,11 +49,10 @@ public class DeliveryService {
         this.mongoTemplate = mongoTemplate;
     }
 
-    // Create delivery after an NGO request is approved
+    // Create a delivery after a request is approved
     public Delivery createDelivery(String requestId) {
 
-        DonationRequest request = requestRepository
-                .findById(requestId)
+        DonationRequest request = requestRepository.findById(requestId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Request not found"));
 
@@ -78,22 +76,27 @@ public class DeliveryService {
                     "Donation must be claimed before delivery creation");
         }
 
-        NGO ngo = ngoRepository
-                .findById(request.getNgoId())
+        NGO ngo = ngoRepository.findById(request.getNgoId())
                 .orElseThrow(() ->
                         new IllegalArgumentException("NGO not found"));
 
+        if (!NGO.STATUS_APPROVED.equals(ngo.getVerificationStatus())) {
+            throw new IllegalStateException(
+                    "Only approved NGOs can receive deliveries");
+        }
+
         Delivery delivery = new Delivery();
 
+        delivery.setId(null);
         delivery.setRequestId(request.getId());
         delivery.setDonationId(donation.getId());
         delivery.setDonorId(donation.getDonorId());
         delivery.setNgoId(ngo.getId());
 
+        delivery.setVolunteerId(null);
         delivery.setPickupAddress(donation.getPickupAddress());
         delivery.setDeliveryAddress(ngo.getAddress());
 
-        delivery.setVolunteerId(null);
         delivery.setAssignedDate(null);
         delivery.setPickupDate(null);
         delivery.setDeliveredDate(null);
@@ -115,8 +118,8 @@ public class DeliveryService {
     }
 
     // Get delivery by ID
-    public Delivery getDeliveryById(String id) {
-        return deliveryRepository.findById(id)
+    public Delivery getDeliveryById(String deliveryId) {
+        return deliveryRepository.findById(deliveryId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Delivery not found"));
     }
@@ -136,110 +139,84 @@ public class DeliveryService {
         return deliveryRepository.findByDonorId(donorId);
     }
 
-    // Check whether volunteer is approved
-    private Volunteer getApprovedVolunteer(String volunteerId) {
+    // Accept a delivery
+    public Delivery acceptDelivery(
+            String deliveryId, String volunteerId) {
 
-        Volunteer volunteer = volunteerRepository
-                .findById(volunteerId)
+        Volunteer volunteer = volunteerRepository.findById(volunteerId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Volunteer not found"));
 
         if (!Volunteer.STATUS_APPROVED.equals(
                 volunteer.getVerificationStatus())) {
             throw new IllegalStateException(
-                    "Only approved volunteers can handle deliveries");
+                    "Only approved volunteers can accept deliveries");
         }
 
-        return volunteer;
-    }
-
-    // Volunteer accepts an available delivery
-    public Delivery acceptDelivery(String deliveryId, String volunteerId) {
-
-        getApprovedVolunteer(volunteerId);
-
-        Delivery existingDelivery = getDeliveryById(deliveryId);
-
-        if (!Delivery.STATUS_AVAILABLE.equals(existingDelivery.getStatus())) {
-            throw new IllegalStateException(
-                    "This delivery is no longer available");
-        }
-
-        // Atomic update: only one volunteer can claim an available delivery
         Query query = new Query(
                 Criteria.where("id").is(deliveryId)
                         .and("status").is(Delivery.STATUS_AVAILABLE)
-                        .and("volunteerId").is(null)
-        );
+                        .and("volunteerId").is(null));
 
         Update update = new Update()
                 .set("volunteerId", volunteerId)
                 .set("status", Delivery.STATUS_ASSIGNED)
                 .set("assignedDate", LocalDateTime.now());
 
-        Delivery assignedDelivery = mongoTemplate.findAndModify(
+        Delivery delivery = mongoTemplate.findAndModify(
                 query,
                 update,
                 FindAndModifyOptions.options().returnNew(true),
-                Delivery.class
-        );
+                Delivery.class);
 
-        if (assignedDelivery == null) {
+        if (delivery == null) {
             throw new IllegalStateException(
-                    "Another volunteer has already accepted this delivery");
+                    "Delivery is unavailable or has already been accepted");
         }
 
-        return assignedDelivery;
+        return delivery;
     }
 
-    // Volunteer confirms food pickup
+    // Mark delivery as picked up
     public Delivery markAsPickedUp(
             String deliveryId, String volunteerId) {
 
-        Delivery delivery = getDeliveryById(deliveryId);
-
-        verifyAssignedVolunteer(delivery, volunteerId);
-
-        if (!Delivery.STATUS_ASSIGNED.equals(delivery.getStatus())) {
-            throw new IllegalStateException(
-                    "Delivery must be assigned before pickup");
-        }
-
-        delivery.setStatus(Delivery.STATUS_PICKED_UP);
-        delivery.setPickupDate(LocalDateTime.now());
-
-        return deliveryRepository.save(delivery);
+        return updateDeliveryStatus(
+                deliveryId,
+                volunteerId,
+                Delivery.STATUS_ASSIGNED,
+                Delivery.STATUS_PICKED_UP,
+                "pickupDate",
+                LocalDateTime.now());
     }
 
-    // Volunteer confirms food is in transit
+    // Mark delivery as in transit
     public Delivery markAsInTransit(
             String deliveryId, String volunteerId) {
 
-        Delivery delivery = getDeliveryById(deliveryId);
-
-        verifyAssignedVolunteer(delivery, volunteerId);
-
-        if (!Delivery.STATUS_PICKED_UP.equals(delivery.getStatus())) {
-            throw new IllegalStateException(
-                    "Food must be picked up before transit");
-        }
-
-        delivery.setStatus(Delivery.STATUS_IN_TRANSIT);
-
-        return deliveryRepository.save(delivery);
+        return updateDeliveryStatus(
+                deliveryId,
+                volunteerId,
+                Delivery.STATUS_PICKED_UP,
+                Delivery.STATUS_IN_TRANSIT,
+                null,
+                null);
     }
 
-    // Volunteer confirms successful delivery
+    // Complete delivery
     public Delivery completeDelivery(
             String deliveryId, String volunteerId) {
 
         Delivery delivery = getDeliveryById(deliveryId);
 
-        verifyAssignedVolunteer(delivery, volunteerId);
+        if (!volunteerId.equals(delivery.getVolunteerId())) {
+            throw new IllegalStateException(
+                    "This delivery is not assigned to this volunteer");
+        }
 
         if (!Delivery.STATUS_IN_TRANSIT.equals(delivery.getStatus())) {
             throw new IllegalStateException(
-                    "Delivery must be in transit before completion");
+                    "Only deliveries in transit can be completed");
         }
 
         FoodDonation donation = donationRepository
@@ -249,28 +226,68 @@ public class DeliveryService {
 
         if (!FoodDonation.STATUS_CLAIMED.equals(donation.getStatus())) {
             throw new IllegalStateException(
-                    "Donation is not in claimed status");
+                    "Donation is not in a claimed state");
         }
 
-        delivery.setStatus(Delivery.STATUS_DELIVERED);
-        delivery.setDeliveredDate(LocalDateTime.now());
+        Query query = new Query(
+                Criteria.where("id").is(deliveryId)
+                        .and("volunteerId").is(volunteerId)
+                        .and("status").is(Delivery.STATUS_IN_TRANSIT));
+
+        Update update = new Update()
+                .set("status", Delivery.STATUS_DELIVERED)
+                .set("deliveredDate", LocalDateTime.now());
+
+        Delivery completedDelivery = mongoTemplate.findAndModify(
+                query,
+                update,
+                FindAndModifyOptions.options().returnNew(true),
+                Delivery.class);
+
+        if (completedDelivery == null) {
+            throw new IllegalStateException(
+                    "Delivery status changed or delivery could not be completed");
+        }
 
         donation.setStatus(FoodDonation.STATUS_COMPLETED);
-
-        deliveryRepository.save(delivery);
         donationRepository.save(donation);
 
-        return delivery;
+        return completedDelivery;
     }
 
-    // Check whether the delivery belongs to this volunteer
-    private void verifyAssignedVolunteer(
-            Delivery delivery, String volunteerId) {
+    // Common method for safe status updates
+    private Delivery updateDeliveryStatus(
+            String deliveryId,
+            String volunteerId,
+            String currentStatus,
+            String newStatus,
+            String dateField,
+            LocalDateTime dateValue) {
 
-        if (delivery.getVolunteerId() == null ||
-                !delivery.getVolunteerId().equals(volunteerId)) {
-            throw new IllegalStateException(
-                    "This delivery is not assigned to this volunteer");
+        Query query = new Query(
+                Criteria.where("id").is(deliveryId)
+                        .and("volunteerId").is(volunteerId)
+                        .and("status").is(currentStatus));
+
+        Update update = new Update()
+                .set("status", newStatus);
+
+        if (dateField != null) {
+            update.set(dateField, dateValue);
         }
+
+        Delivery delivery = mongoTemplate.findAndModify(
+                query,
+                update,
+                FindAndModifyOptions.options().returnNew(true),
+                Delivery.class);
+
+        if (delivery == null) {
+            throw new IllegalStateException(
+                    "Delivery not found, not assigned to this volunteer, "
+                    + "or the status transition is invalid");
+        }
+
+        return delivery;
     }
 }
