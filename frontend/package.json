@@ -1,0 +1,28 @@
+{
+  "name": "resqfood",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "lint": "eslint src",
+    "test": "node tests.mjs"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.2",
+    "lucide-react": "^0.511.0",
+    "@fontsource-variable/manrope": "^5.2.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "eslint": "^9",
+    "typescript-eslint": "^8",
+    "playwright": "^1.52",
+    "prettier": "^3"
+  }
+}
