@@ -1,0 +1,15 @@
+# Only send application source and build inputs to the Docker builder.
+**
+!pom.xml
+!src/main/java/**
+!src/main/resources/application.properties
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.js
+!frontend/src/**
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: resqfood
+    runtime: docker
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false

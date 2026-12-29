@@ -51,6 +51,10 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, FrontendConfig.ROUTES).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/index.html", "/assets/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, FrontendConfig.ROUTES).permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/index.html", "/assets/**").permitAll()
                         .requestMatchers("/api/users/register", "/api/auth/login", "/api/auth/admin/login").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(ROLE_ADMIN)
                         .requestMatchers(HttpMethod.POST, "/api/ngos").hasRole(ROLE_NGO)
