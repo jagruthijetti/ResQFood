@@ -1,91 +1,58 @@
-
 package com.aoop.project.service;
 
+import com.aoop.project.dto.*;
 import com.aoop.project.model.User;
 import com.aoop.project.repository.UserRepository;
-
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.Locale;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class UserService {
+    private final UserRepository users;
+    private final PasswordEncoder encoder;
+    private final CurrentUser current;
 
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-
-    public UserService(UserRepository userRepository,
-                       PasswordEncoder passwordEncoder) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
+    public UserService(UserRepository users, PasswordEncoder encoder, CurrentUser current) {
+        this.users = users;
+        this.encoder = encoder;
+        this.current = current;
     }
 
-    // Register a new public user
-    public User registerUser(User user) {
-
-        // Normalize email and role
-        user.setEmail(user.getEmail().trim().toLowerCase(Locale.ROOT));
-        user.setRole(user.getRole().trim().toUpperCase(Locale.ROOT));
-
-        // Only DONOR, NGO and VOLUNTEER can register publicly
-        if (!user.getRole().equals(User.ROLE_DONOR) &&
-            !user.getRole().equals(User.ROLE_NGO) &&
-            !user.getRole().equals(User.ROLE_VOLUNTEER)) {
-
-            throw new IllegalArgumentException(
-                "Only DONOR, NGO and VOLUNTEER can register publicly"
-            );
+    public UserResponse registerUser(RegisterRequest request) {
+        String role = request.getRole().trim().toUpperCase(Locale.ROOT);
+        if (!User.PUBLIC_ROLES.contains(role)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Invalid registration role");
         }
-
-        // Check whether email is already registered
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new IllegalStateException("Email already registered");
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        checkPasswordSize(request.getPassword());
+        if (users.existsByEmail(email)) {
+            throw new ResponseStatusException(CONFLICT, "Email already registered");
         }
-
-        // Hash password before saving
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-
-        return userRepository.save(user);
+        User user = new User(request.getName().trim(), email, encoder.encode(request.getPassword()),
+                request.getPhone(), role);
+        return UserResponse.from(users.insert(user));
     }
 
-    // Login for public users
-    public Optional<User> loginUser(String email, String password) {
-
-        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-
-        Optional<User> user = userRepository.findByEmail(normalizedEmail);
-
-        if (user.isPresent()) {
-
-            User existingUser = user.get();
-
-            // Admin must use the separate admin login flow
-            if (User.ROLE_ADMIN.equals(existingUser.getRole())) {
-                return Optional.empty();
-            }
-
-            if (passwordEncoder.matches(password, existingUser.getPassword())) {
-                return user;
-            }
+    private void checkPasswordSize(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(BAD_REQUEST, "Password exceeds 72 bytes");
         }
-
-        return Optional.empty();
     }
 
-    public Optional<User> getUserByEmail(String email) {
-        return userRepository.findByEmail(
-            email.trim().toLowerCase(Locale.ROOT)
-        );
+    public User login(LoginRequest request, boolean admin) {
+        checkPasswordSize(request.getPassword());
+        return users.findByEmail(request.getEmail().trim().toLowerCase(Locale.ROOT))
+                .filter(user -> encoder.matches(request.getPassword(), user.getPassword()))
+                .filter(user -> admin ? User.ROLE_ADMIN.equals(user.getRole()) : User.PUBLIC_ROLES.contains(user.getRole()))
+                .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, "Invalid email or password"));
     }
 
-    public Optional<User> getUserById(String id) {
-        return userRepository.findById(id);
-    }
-
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
+    public UserResponse me() {
+        return users.findById(current.id()).map(UserResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED));
     }
 }

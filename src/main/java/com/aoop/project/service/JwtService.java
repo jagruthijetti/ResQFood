@@ -18,6 +18,8 @@ import com.aoop.project.model.User;
 @Service
 public class JwtService {
 
+    public static final String ISSUER = "resqfood";
+
     private final JwtEncoder jwtEncoder;
 
     @Value("${app.jwt.expiration}")
@@ -32,13 +34,13 @@ public class JwtService {
         Instant now = Instant.now();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("resqfood")
+                .issuer(ISSUER)
                 .issuedAt(now)
                 .expiresAt(now.plus(expiration, ChronoUnit.MILLIS))
                 .subject(user.getId())
                 .claim("email", user.getEmail())
                 .claim("role", user.getRole())
-                .claim("authorities", List.of(user.getRole()))
+                .claim("authorities", List.of(user.authority()))
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

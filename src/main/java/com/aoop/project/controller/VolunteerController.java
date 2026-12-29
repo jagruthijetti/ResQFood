@@ -1,80 +1,60 @@
-
 package com.aoop.project.controller;
 
-import java.util.List;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
+import com.aoop.project.dto.VolunteerInput;
 import com.aoop.project.model.Volunteer;
 import com.aoop.project.service.VolunteerService;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/volunteers")
 public class VolunteerController {
+    private final VolunteerService profiles;
 
-    private final VolunteerService volunteerService;
-
-    public VolunteerController(VolunteerService volunteerService) {
-        this.volunteerService = volunteerService;
+    public VolunteerController(VolunteerService profiles) {
+        this.profiles = profiles;
     }
 
-    // Create volunteer profile
     @PostMapping
-    public ResponseEntity<Volunteer> createVolunteer(
-            @RequestBody Volunteer volunteer) {
-
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(volunteerService.createVolunteer(volunteer));
+    @ResponseStatus(HttpStatus.CREATED)
+    public Volunteer create(@Valid @RequestBody VolunteerInput input) {
+        return profiles.create(input);
     }
 
-    // Get all volunteers
-    @GetMapping
-    public ResponseEntity<List<Volunteer>> getAllVolunteers() {
-
-        return ResponseEntity.ok(
-                volunteerService.getAllVolunteers());
+    @GetMapping("/me")
+    public Volunteer mine() {
+        return profiles.mine();
     }
 
-    // Get volunteer by ID
     @GetMapping("/{id}")
-    public ResponseEntity<Volunteer> getVolunteerById(
-            @PathVariable String id) {
-
-        return ResponseEntity.ok(
-                volunteerService.getVolunteerById(id));
+    public Volunteer byId(@PathVariable String id) {
+        return profiles.byId(id);
     }
 
-    // Get volunteer by user ID
     @GetMapping("/user/{userId}")
-    public ResponseEntity<Volunteer> getVolunteerByUserId(
-            @PathVariable String userId) {
-
-        return ResponseEntity.ok(
-                volunteerService.getVolunteerByUserId(userId));
+    public Volunteer byUser(@PathVariable String userId) {
+        return profiles.byUser(userId);
     }
 
-    // Get volunteers by city
+    @GetMapping
+    public List<Volunteer> all() {
+        return profiles.all();
+    }
+
     @GetMapping("/city/{city}")
-    public ResponseEntity<List<Volunteer>> getVolunteersByCity(
-            @PathVariable String city) {
-
-        return ResponseEntity.ok(
-                volunteerService.getVolunteersByCity(city));
+    public List<Volunteer> byCity(@PathVariable String city) {
+        return profiles.byCity(city);
     }
 
-    // Get volunteers by verification status
     @GetMapping("/status/{status}")
-    public ResponseEntity<List<Volunteer>> getVolunteersByVerificationStatus(
-            @PathVariable String status) {
+    public List<Volunteer> byStatus(@PathVariable String status) {
+        return profiles.byStatus(status);
+    }
 
-        return ResponseEntity.ok(
-                volunteerService.getVolunteersByVerificationStatus(status));
+    @PutMapping("/me/availability")
+    public Volunteer availability(@Valid @RequestBody VolunteerInput.Availability input) {
+        return profiles.availability(input);
     }
 }

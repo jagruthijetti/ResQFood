@@ -1,159 +1,151 @@
-// handles all the food donation operations in ResQFood
-/* allow donors to:
-- Add food donations.
-- View all donations.
-- View available donations.
-- View donations posted by a particular donor.
-- Update donation details.
-- Delete donations
-*/
-
 package com.aoop.project.service;
 
+import com.aoop.project.dto.DonationInput;
+import com.aoop.project.model.*;
+import com.aoop.project.repository.*;
 import java.time.LocalDateTime;
 import java.util.List;
-
+import org.springframework.data.mongodb.core.*;
+import org.springframework.data.mongodb.core.query.*;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-
-import com.aoop.project.model.FoodDonation;
-import com.aoop.project.repository.FoodDonationRepository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import static com.aoop.project.model.FoodDonation.*;
+import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class FoodDonationService {
+    private final FoodDonationRepository donations;
+    private final DonationRequestRepository requests;
+    private final NGOService ngos;
+    private final CurrentUser current;
+    private final MongoTemplate mongo;
 
-    private final FoodDonationRepository donationRepository;
-
-    public FoodDonationService(FoodDonationRepository donationRepository) {
-        this.donationRepository = donationRepository;
+    public FoodDonationService(FoodDonationRepository donations, DonationRequestRepository requests,
+            NGOService ngos, CurrentUser current, MongoTemplate mongo) {
+        this.donations = donations;
+        this.requests = requests;
+        this.ngos = ngos;
+        this.current = current;
+        this.mongo = mongo;
     }
 
-    // Validate donation details
-    private void validateDonation(FoodDonation donation) {
+    private FoodDonation fromInput(String id, DonationInput input) {
+        return new FoodDonation(id, current.id(), input.foodName().trim(), input.description(),
+                input.quantity(), input.foodType().trim(), input.pickupAddress().trim(),
+                input.expiryDate(), STATUS_AVAILABLE);
+    }
 
-        if (donation.getDonorId() == null ||
-                donation.getDonorId().isBlank()) {
-            throw new IllegalArgumentException("Donor ID is required");
-        }
+    public FoodDonation addDonation(DonationInput input) {
+        return donations.insert(fromInput(null, input));
+    }
 
-        if (donation.getFoodName() == null ||
-                donation.getFoodName().isBlank()) {
-            throw new IllegalArgumentException("Food name is required");
-        }
+    public List<FoodDonation> available() {
+        return donations.findByStatusAndExpiryDateAfter(STATUS_AVAILABLE, LocalDateTime.now());
+    }
 
-        if (donation.getQuantity() == null ||
-                donation.getQuantity().isBlank()) {
-            throw new IllegalArgumentException("Quantity is required");
-        }
+    public List<FoodDonation> byDonor(String donorId) {
+        current.requireOwner(donorId);
+        return donations.findByDonorId(donorId).stream().map(this::effectiveStatus).toList();
+    }
 
-        try {
-            double quantity = Double.parseDouble(donation.getQuantity());
+    public List<FoodDonation> mine() {
+        return byDonor(current.id());
+    }
 
-            if (!Double.isFinite(quantity) || quantity <= 0) {
-                throw new IllegalArgumentException(
-                        "Quantity must be a positive number");
+    public List<FoodDonation> received() {
+        String ngoId = ngos.mine().getId();
+        var ids = requests.findByNgoId(ngoId).stream()
+                .filter(r -> DonationRequest.STATUS_APPROVED.equals(r.getStatus()))
+                .map(DonationRequest::getDonationId).toList();
+        return donations.findAllById(ids).stream().filter(d -> STATUS_COMPLETED.equals(d.getStatus())).toList();
+    }
+
+    public FoodDonation get(String id) {
+        FoodDonation donation = effectiveStatus(donations.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Donation not found")));
+        if (User.ROLE_NGO.equals(current.role())) {
+            if (!STATUS_AVAILABLE.equals(donation.getStatus()) && !requests.existsByDonationIdAndNgoIdAndStatus(
+                    donation.getId(), ngos.mine().getId(), DonationRequest.STATUS_APPROVED)) {
+                throw new ResponseStatusException(FORBIDDEN);
             }
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(
-                    "Quantity must be a valid number");
+        } else {
+            current.requireOwner(donation.getDonorId());
         }
+        return donation;
+    }
 
-        if (donation.getFoodType() == null ||
-                donation.getFoodType().isBlank()) {
-            throw new IllegalArgumentException("Food type is required");
+    public FoodDonation effectiveStatus(FoodDonation donation) {
+        if (STATUS_AVAILABLE.equals(donation.getStatus()) && (donation.getExpiryDate() == null
+                || !donation.getExpiryDate().isAfter(LocalDateTime.now()))) {
+            donation.setStatus(STATUS_EXPIRED);
         }
+        return donation;
+    }
 
-        if (donation.getPickupAddress() == null ||
-                donation.getPickupAddress().isBlank()) {
-            throw new IllegalArgumentException("Pickup address is required");
+    private FoodDonation editable(String id) {
+        FoodDonation donation = get(id);
+        current.requireOwner(donation.getDonorId());
+        if (!STATUS_AVAILABLE.equals(donation.getStatus())) {
+            throw new ResponseStatusException(CONFLICT, "Donation is no longer available");
         }
+        return donation;
+    }
 
-        if (donation.getExpiryDate() == null ||
-                !donation.getExpiryDate().isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException(
-                    "Expiry date must be in the future");
+    @Transactional
+    public FoodDonation update(String id, DonationInput input) {
+        var donation = editable(id);
+        if (requests.existsByDonationIdAndStatus(donation.getId(), DonationRequest.STATUS_PENDING)) {
+            throw new ResponseStatusException(CONFLICT, "Resolve pending requests before editing");
         }
+        return donations.save(fromInput(donation.getId(), input));
     }
 
-    // Add a new food donation
-    public FoodDonation addDonation(FoodDonation donation) {
-
-        validateDonation(donation);
-
-        donation.setId(null);
-        donation.setFoodName(donation.getFoodName().trim());
-        donation.setQuantity(donation.getQuantity().trim());
-        donation.setFoodType(donation.getFoodType().trim());
-        donation.setPickupAddress(donation.getPickupAddress().trim());
-        donation.setStatus(FoodDonation.STATUS_AVAILABLE);
-
-        return donationRepository.save(donation);
-    }
-
-    // Get all donations
-    public List<FoodDonation> getAllDonations() {
-        return donationRepository.findAll();
-    }
-
-    // Get available donations
-    public List<FoodDonation> getAvailableDonations() {
-
-        List<FoodDonation> donations =
-                donationRepository.findByStatus(FoodDonation.STATUS_AVAILABLE);
-
-        LocalDateTime now = LocalDateTime.now();
-
-        return donations.stream()
-                .filter(donation -> donation.getExpiryDate() != null)
-                .filter(donation -> donation.getExpiryDate().isAfter(now))
-                .toList();
-    }
-
-    // Get donations by donor
-    public List<FoodDonation> getDonationsByDonor(String donorId) {
-        return donationRepository.findByDonorId(donorId);
-    }
-
-    // Get donation by ID
-    public FoodDonation getDonationById(String id) {
-
-        return donationRepository.findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Donation not found"));
-    }
-
-    // Update an existing donation
-    public FoodDonation updateDonation(String id, FoodDonation updatedDonation) {
-
-        FoodDonation existingDonation = getDonationById(id);
-
-        if (!FoodDonation.STATUS_AVAILABLE.equals(existingDonation.getStatus())) {
-            throw new IllegalStateException(
-                    "Only available donations can be updated");
+    @Transactional
+    public void delete(String id) {
+        var donation = editable(id);
+        if (requests.existsByDonationId(donation.getId())) {
+            throw new ResponseStatusException(CONFLICT, "Donations with request history cannot be deleted");
         }
-
-        validateDonation(updatedDonation);
-
-        existingDonation.setFoodName(updatedDonation.getFoodName().trim());
-        existingDonation.setDescription(updatedDonation.getDescription());
-        existingDonation.setQuantity(updatedDonation.getQuantity().trim());
-        existingDonation.setFoodType(updatedDonation.getFoodType().trim());
-        existingDonation.setPickupAddress(
-                updatedDonation.getPickupAddress().trim());
-        existingDonation.setExpiryDate(updatedDonation.getExpiryDate());
-
-        return donationRepository.save(existingDonation);
+        donations.delete(donation);
     }
 
-    // Delete a donation
-    public void deleteDonation(String id) {
-
-        FoodDonation donation = getDonationById(id);
-
-        if (!FoodDonation.STATUS_AVAILABLE.equals(donation.getStatus())) {
-            throw new IllegalStateException(
-                    "Only available donations can be deleted");
+    // Every submission writes the donation, serializing it with edits, deletion, expiry and approval.
+    FoodDonation reserveForRequest(String id, boolean claim) {
+        var query = Query.query(Criteria.where("id").is(id).and("status").is(STATUS_AVAILABLE)
+                .and("expiryDate").gt(LocalDateTime.now()));
+        Update update = new Update().inc("requestRevision", 1);
+        if (claim) {
+            update.set("status", STATUS_CLAIMED);
         }
+        FoodDonation donation = mongo.findAndModify(query, update,
+                FindAndModifyOptions.options().returnNew(true), FoodDonation.class);
+        if (donation == null) {
+            throw new ResponseStatusException(donations.existsById(id) ? CONFLICT : NOT_FOUND,
+                    "Donation missing or unavailable");
+        }
+        return donation;
+    }
 
-        donationRepository.delete(donation);
+    @Scheduled(fixedDelayString = "${app.expiry.interval:60000}", initialDelayString = "${app.expiry.initial-delay:15000}")
+    @Transactional
+    public void expireDonations() {
+        var query = Query.query(Criteria.where("status").is(STATUS_AVAILABLE).orOperator(
+                Criteria.where("expiryDate").lte(LocalDateTime.now()), Criteria.where("expiryDate").is(null)))
+                .limit(500);
+        var ids = mongo.find(query, FoodDonation.class).stream().map(FoodDonation::getId).toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        mongo.updateMulti(Query.query(Criteria.where("id").in(ids)),
+                new Update().set("status", STATUS_EXPIRED), FoodDonation.class);
+        rejectPending(ids);
+    }
+
+    void rejectPending(List<String> ids) {
+        mongo.updateMulti(Query.query(Criteria.where("donationId").in(ids)
+                        .and("status").is(DonationRequest.STATUS_PENDING)),
+                new Update().set("status", DonationRequest.STATUS_REJECTED), DonationRequest.class);
     }
 }

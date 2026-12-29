@@ -1,72 +1,97 @@
-
 package com.aoop.project.config;
 
+import com.aoop.project.exception.ErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-
-import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
+
+import static com.aoop.project.model.User.*;
 
 @Configuration
-@EnableWebSecurity
 public class SecurityConfig {
+    private final ObjectMapper mapper;
+
+    public SecurityConfig(ObjectMapper mapper) {
+        this.mapper = mapper;
+    }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+            @Value("${app.cors.origins}") List<String> origins) throws Exception {
+        var cors = new CorsConfiguration();
+        cors.setAllowedOrigins(origins);
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
 
-        JwtGrantedAuthoritiesConverter authoritiesConverter =
-                new JwtGrantedAuthoritiesConverter();
+        var authorities = new JwtGrantedAuthoritiesConverter();
+        authorities.setAuthoritiesClaimName("authorities");
+        authorities.setAuthorityPrefix("");
+        var converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
 
-        authoritiesConverter.setAuthoritiesClaimName("authorities");
-        authoritiesConverter.setAuthorityPrefix("");
+        return http.cors(c -> c.configurationSource(source))
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/users/register", "/api/auth/login", "/api/auth/admin/login").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole(ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/ngos").hasRole(ROLE_NGO)
+                        .requestMatchers(HttpMethod.POST, "/api/volunteers").hasRole(ROLE_VOLUNTEER)
+                        .requestMatchers("/api/ngos", "/api/volunteers",
+                                "/api/ngos/city/**", "/api/volunteers/city/**",
+                                "/api/ngos/status/**", "/api/volunteers/status/**").hasRole(ROLE_ADMIN)
+                        .requestMatchers("/api/ngos/**").hasRole(ROLE_NGO)
+                        .requestMatchers("/api/volunteers/**").hasRole(ROLE_VOLUNTEER)
+                        .requestMatchers(HttpMethod.GET, "/api/donations/available", "/api/donations/received").hasRole(ROLE_NGO)
+                        .requestMatchers(HttpMethod.GET, "/api/donations/*").hasAnyRole(ROLE_DONOR, ROLE_NGO)
+                        .requestMatchers("/api/donations/**").hasRole(ROLE_DONOR)
+                        .requestMatchers(HttpMethod.POST, "/api/requests").hasRole(ROLE_NGO)
+                        .requestMatchers("/api/requests/ngo/**").hasRole(ROLE_NGO)
+                        .requestMatchers("/api/requests/donor/**", "/api/requests/donation/**").hasRole(ROLE_DONOR)
+                        .requestMatchers(HttpMethod.PUT, "/api/requests/**").hasRole(ROLE_DONOR)
+                        .requestMatchers("/api/requests/**").hasAnyRole(ROLE_DONOR, ROLE_NGO)
+                        .requestMatchers("/api/deliveries/available", "/api/deliveries/volunteer/**").hasRole(ROLE_VOLUNTEER)
+                        .requestMatchers("/api/deliveries/donor/**").hasRole(ROLE_DONOR)
+                        .requestMatchers("/api/deliveries/ngo/**").hasRole(ROLE_NGO)
+                        .requestMatchers(HttpMethod.PUT, "/api/deliveries/**").hasRole(ROLE_VOLUNTEER)
+                        .requestMatchers("/api/deliveries/**").hasAnyRole(ROLE_DONOR, ROLE_NGO, ROLE_VOLUNTEER)
+                        .anyRequest().authenticated())
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((req, res, ex) -> error(req, res, HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler((req, res, ex) -> error(req, res, HttpStatus.FORBIDDEN)))
+                .oauth2ResourceServer(o -> o
+                        .authenticationEntryPoint((req, res, ex) -> error(req, res, HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler((req, res, ex) -> error(req, res, HttpStatus.FORBIDDEN))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
+                .build();
+    }
 
-        JwtAuthenticationConverter jwtAuthenticationConverter =
-                new JwtAuthenticationConverter();
-
-        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(
-                authoritiesConverter);
-
-        http
-            .csrf(csrf -> csrf.disable())
-
-            .sessionManagement(session ->
-                    session.sessionCreationPolicy(
-                            SessionCreationPolicy.STATELESS))
-
-            .authorizeHttpRequests(auth -> auth
-
-                    // Public registration and login
-                    .requestMatchers(
-                            "/api/users/register",
-                            "/api/auth/login"
-                    ).permitAll()
-
-                    // Admin-only endpoints
-                    .requestMatchers("/api/admin/**")
-                    .hasRole("ADMIN")
-
-                    // Publicly accessible OPTIONS requests for frontend CORS
-                    .requestMatchers(HttpMethod.OPTIONS, "/**")
-                    .permitAll()
-
-                    // Everything else requires a valid JWT
-                    .anyRequest().authenticated()
-            )
-
-            .oauth2ResourceServer(oauth2 ->
-                    oauth2.jwt(jwt ->
-                            jwt.jwtAuthenticationConverter(
-                                    jwtAuthenticationConverter)));
-
-        return http.build();
+    private void error(HttpServletRequest request, HttpServletResponse response, HttpStatus status) throws IOException {
+        response.setStatus(status.value());
+        if (status == HttpStatus.UNAUTHORIZED) {
+            response.setHeader("WWW-Authenticate", "Bearer");
+        }
+        response.setContentType("application/json");
+        mapper.writeValue(response.getOutputStream(), new ErrorResponse(LocalDateTime.now(), status.value(),
+                status.getReasonPhrase(), status == HttpStatus.UNAUTHORIZED
+                ? "A valid bearer token is required" : "Access denied", request.getRequestURI()));
     }
 }

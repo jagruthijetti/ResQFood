@@ -45,13 +45,10 @@ public class AdminSetup implements ApplicationRunner {
                 || adminPassword.isBlank()
                 || adminPhone.isBlank()) {
 
-            System.out.println(
-                    "Admin setup skipped: admin environment variables are not configured.");
-
             return;
         }
 
-        String email = adminEmail.trim().toLowerCase();
+        String email = adminEmail.trim().toLowerCase(java.util.Locale.ROOT);
 
         // Check whether this email already exists.
         var existingUser = userRepository.findByEmail(email);
@@ -65,15 +62,12 @@ public class AdminSetup implements ApplicationRunner {
                         "The configured admin email already belongs to a non-admin account.");
             }
 
-            System.out.println(
-                    "Admin account already exists. No new admin created.");
-
             return;
         }
 
-        if (adminPassword.length() < 12) {
+        if (adminPassword.length() < 12 || adminPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException(
-                    "Admin password must contain at least 12 characters.");
+                    "Admin password must contain at least 12 characters and at most 72 bytes.");
         }
 
         // Create the admin account.
@@ -86,9 +80,6 @@ public class AdminSetup implements ApplicationRunner {
         admin.setPhone(adminPhone.trim());
         admin.setRole(User.ROLE_ADMIN);
 
-        userRepository.save(admin);
-
-        System.out.println(
-                "Admin account created successfully.");
+        userRepository.insert(admin);
     }
 }

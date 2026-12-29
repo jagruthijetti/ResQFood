@@ -1,17 +1,15 @@
-// help manage food donations stored in MongoDB
-
-
 package com.aoop.project.repository;
 
 import com.aoop.project.model.FoodDonation;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface FoodDonationRepository
         extends MongoRepository<FoodDonation, String> {
 
-    List<FoodDonation> findByStatus(String status);
+    List<FoodDonation> findByStatusAndExpiryDateAfter(String status, LocalDateTime now);
 
     List<FoodDonation> findByDonorId(String donorId);
 

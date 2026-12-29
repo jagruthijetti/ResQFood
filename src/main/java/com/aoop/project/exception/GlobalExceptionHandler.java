@@ -1,109 +1,65 @@
-
 package com.aoop.project.exception;
 
+import com.mongodb.MongoException;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.*;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    // Handle invalid input or missing records
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalArgument(
-            IllegalArgumentException ex, WebRequest request) {
-
-        ErrorResponse response = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                "Bad Request",
-                ex.getMessage(),
-                request.getDescription(false).replace("uri=", "")
-        );
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-    }
-
-    // Handle invalid application state
-    @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalState(
-            IllegalStateException ex, WebRequest request) {
-
-        ErrorResponse response = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.CONFLICT.value(),
-                "Conflict",
-                ex.getMessage(),
-                request.getDescription(false).replace("uri=", "")
-        );
-
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
-    }
-
-    // Handle validation errors
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidationErrors(
-            MethodArgumentNotValidException ex, WebRequest request) {
-
-        StringBuilder errors = new StringBuilder();
-
-        for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            if (errors.length() > 0) {
-                errors.append("; ");
-            }
-
-            errors.append(error.getField())
-                    .append(": ")
-                    .append(error.getDefaultMessage());
-        }
-
-        ErrorResponse response = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                "Validation Failed",
-                errors.toString(),
-                request.getDescription(false).replace("uri=", "")
-        );
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-    }
-
-    // Handle missing static resources or invalid routes
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ErrorResponse> handleResourceNotFound(
-            NoResourceFoundException ex, WebRequest request) {
-
-        ErrorResponse response = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.NOT_FOUND.value(),
-                "Not Found",
-                "The requested resource was not found",
-                request.getDescription(false).replace("uri=", "")
-        );
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
-    }
-
-    // Handle all other unexpected errors
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGeneralException(
-            Exception ex, WebRequest request) {
+    public ResponseEntity<ErrorResponse> handle(Exception ex, HttpServletRequest request) {
+        HttpStatus status;
+        String message;
+        HttpHeaders headers = new HttpHeaders();
+        if (ex instanceof MethodArgumentNotValidException invalid) {
+            status = BAD_REQUEST;
+            message = invalid.getBindingResult().getFieldErrors().stream()
+                    .map(e -> e.getField() + " " + e.getDefaultMessage()).collect(Collectors.joining(", "));
+        } else if (ex instanceof HttpMessageNotReadableException) {
+            status = BAD_REQUEST;
+            message = "Invalid JSON, date, field name or field type";
+        } else if (ex instanceof ResponseStatusException failure) {
+            status = HttpStatus.valueOf(failure.getStatusCode().value());
+            message = failure.getReason() == null ? status.getReasonPhrase() : failure.getReason();
+        } else if (ex instanceof org.springframework.web.ErrorResponse webError) {
+            status = HttpStatus.valueOf(webError.getStatusCode().value());
+            headers.putAll(webError.getHeaders());
+            message = status.getReasonPhrase();
+        } else if (ex instanceof AccessDeniedException) {
+            status = FORBIDDEN;
+            message = "Access denied";
+        } else if (ex instanceof DuplicateKeyException || conflict(ex)) {
+            status = CONFLICT;
+            message = "Duplicate record or concurrent update";
+        } else {
+            status = INTERNAL_SERVER_ERROR;
+            message = "An unexpected error occurred";
+            LOG.error("Request failed with {}", ex.getClass().getName());
+        }
+        return new ResponseEntity<>(new ErrorResponse(LocalDateTime.now(), status.value(),
+                status.getReasonPhrase(), message, request.getRequestURI()), headers, status);
+    }
 
-        ErrorResponse response = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Internal Server Error",
-                "An unexpected error occurred",
-                request.getDescription(false).replace("uri=", "")
-        );
-
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+    private boolean conflict(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof MongoException mongo && (mongo.getCode() == 112 || mongo.getCode() == 11000
+                    || mongo.hasErrorLabel(MongoException.TRANSIENT_TRANSACTION_ERROR_LABEL))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

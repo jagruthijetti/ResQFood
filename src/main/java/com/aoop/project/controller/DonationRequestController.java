@@ -8,6 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.aoop.project.model.DonationRequest;
+import com.aoop.project.dto.DonationRequestDTO;
+import jakarta.validation.Valid;
 import com.aoop.project.service.DonationRequestService;
 
 @RestController
@@ -24,17 +26,17 @@ public class DonationRequestController {
     // Submit a donation request
     @PostMapping
     public ResponseEntity<DonationRequest> submitRequest(
-            @RequestBody DonationRequest request) {
+            @Valid @RequestBody DonationRequestDTO request) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(requestService.submitRequest(request));
+                .body(requestService.submit(request));
     }
 
     // Get all requests
     @GetMapping
     public ResponseEntity<List<DonationRequest>> getAllRequests() {
         return ResponseEntity.ok(
-                requestService.getAllRequests());
+                requestService.mine());
     }
 
     // Get requests by NGO
@@ -43,7 +45,7 @@ public class DonationRequestController {
             @PathVariable String ngoId) {
 
         return ResponseEntity.ok(
-                requestService.getRequestsByNGO(ngoId));
+                requestService.byNgo(ngoId));
     }
 
     // Get requests by donor
@@ -52,7 +54,7 @@ public class DonationRequestController {
             @PathVariable String donorId) {
 
         return ResponseEntity.ok(
-                requestService.getRequestsByDonor(donorId));
+                requestService.byDonor(donorId));
     }
 
     // Get requests by donation
@@ -61,7 +63,7 @@ public class DonationRequestController {
             @PathVariable String donationId) {
 
         return ResponseEntity.ok(
-                requestService.getRequestsByDonation(donationId));
+                requestService.byDonation(donationId));
     }
 
     // Approve a request
@@ -70,7 +72,7 @@ public class DonationRequestController {
             @PathVariable String requestId) {
 
         return ResponseEntity.ok(
-                requestService.approveRequest(requestId));
+                requestService.approve(requestId));
     }
 
     // Reject a request
@@ -79,6 +81,6 @@ public class DonationRequestController {
             @PathVariable String requestId) {
 
         return ResponseEntity.ok(
-                requestService.rejectRequest(requestId));
+                requestService.reject(requestId));
     }
 }

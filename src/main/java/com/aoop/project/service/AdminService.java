@@ -1,128 +1,116 @@
-
 package com.aoop.project.service;
 
+import com.aoop.project.dto.UserResponse;
+import com.aoop.project.model.*;
+import com.aoop.project.repository.*;
+import java.util.LinkedHashMap;
 import java.util.List;
-
+import java.util.Map;
+import org.springframework.data.mongodb.core.*;
+import org.springframework.data.mongodb.core.query.*;
 import org.springframework.stereotype.Service;
-
-import com.aoop.project.model.NGO;
-import com.aoop.project.model.Volunteer;
-import com.aoop.project.repository.NGORepository;
-import com.aoop.project.repository.VolunteerRepository;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class AdminService {
+    private final NGORepository ngos;
+    private final VolunteerRepository volunteers;
+    private final FoodDonationService donations;
+    private final MongoTemplate mongo;
 
-    private final NGORepository ngoRepository;
-    private final VolunteerRepository volunteerRepository;
-
-    public AdminService(
-            NGORepository ngoRepository,
-            VolunteerRepository volunteerRepository) {
-
-        this.ngoRepository = ngoRepository;
-        this.volunteerRepository = volunteerRepository;
+    public AdminService(NGORepository ngos, VolunteerRepository volunteers, FoodDonationService donations,
+            MongoTemplate mongo) {
+        this.ngos = ngos;
+        this.volunteers = volunteers;
+        this.donations = donations;
+        this.mongo = mongo;
     }
 
-    // Get all NGOs
     public List<NGO> getAllNGOs() {
-        return ngoRepository.findAll();
+        return ngos.findAll();
     }
 
-    // Get all volunteers
     public List<Volunteer> getAllVolunteers() {
-        return volunteerRepository.findAll();
+        return volunteers.findAll();
     }
 
-    // Get NGOs awaiting verification
     public List<NGO> getPendingNGOs() {
-        return ngoRepository.findByVerificationStatus(
-                NGO.STATUS_PENDING);
+        return ngos.findByVerificationStatus(NGO.STATUS_PENDING);
     }
 
-    // Get volunteers awaiting verification
     public List<Volunteer> getPendingVolunteers() {
-        return volunteerRepository.findByVerificationStatus(
-                Volunteer.STATUS_PENDING);
+        return volunteers.findByVerificationStatus(Volunteer.STATUS_PENDING);
     }
 
-    // Approve an NGO
-    public NGO approveNGO(String ngoId) {
-
-        NGO ngo = ngoRepository.findById(ngoId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "NGO not found"));
-
-        if (!NGO.STATUS_PENDING.equals(
-                ngo.getVerificationStatus())) {
-            throw new IllegalStateException(
-                    "Only pending NGOs can be approved");
-        }
-
-        ngo.setVerificationStatus(NGO.STATUS_APPROVED);
-
-        return ngoRepository.save(ngo);
+    public NGO approveNGO(String id) {
+        return decide(id, NGO.class, NGO.STATUS_APPROVED);
     }
 
-    // Reject an NGO
-    public NGO rejectNGO(String ngoId) {
-
-        NGO ngo = ngoRepository.findById(ngoId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "NGO not found"));
-
-        if (!NGO.STATUS_PENDING.equals(
-                ngo.getVerificationStatus())) {
-            throw new IllegalStateException(
-                    "Only pending NGOs can be rejected");
-        }
-
-        ngo.setVerificationStatus(NGO.STATUS_REJECTED);
-
-        return ngoRepository.save(ngo);
+    public NGO rejectNGO(String id) {
+        return decide(id, NGO.class, NGO.STATUS_REJECTED);
     }
 
-    // Approve a volunteer
-    public Volunteer approveVolunteer(String volunteerId) {
-
-        Volunteer volunteer = volunteerRepository.findById(
-                volunteerId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Volunteer not found"));
-
-        if (!Volunteer.STATUS_PENDING.equals(
-                volunteer.getVerificationStatus())) {
-            throw new IllegalStateException(
-                    "Only pending volunteers can be approved");
-        }
-
-        volunteer.setVerificationStatus(
-                Volunteer.STATUS_APPROVED);
-
-        return volunteerRepository.save(volunteer);
+    public Volunteer approveVolunteer(String id) {
+        return decide(id, Volunteer.class, Volunteer.STATUS_APPROVED);
     }
 
-    // Reject a volunteer
-    public Volunteer rejectVolunteer(String volunteerId) {
+    public Volunteer rejectVolunteer(String id) {
+        return decide(id, Volunteer.class, Volunteer.STATUS_REJECTED);
+    }
 
-        Volunteer volunteer = volunteerRepository.findById(
-                volunteerId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Volunteer not found"));
-
-        if (!Volunteer.STATUS_PENDING.equals(
-                volunteer.getVerificationStatus())) {
-            throw new IllegalStateException(
-                    "Only pending volunteers can be rejected");
+    private <T> T decide(String id, Class<T> type, String decision) {
+        var query = Query.query(Criteria.where("id").is(id).and("verificationStatus").is("PENDING"));
+        T result = mongo.findAndModify(query, new Update().set("verificationStatus", decision),
+                FindAndModifyOptions.options().returnNew(true), type);
+        if (result == null) {
+            throw new ResponseStatusException(mongo.findById(id, type) == null ? NOT_FOUND : CONFLICT,
+                    "No pending profile found");
         }
+        return result;
+    }
 
-        volunteer.setVerificationStatus(
-                Volunteer.STATUS_REJECTED);
+    public List<UserResponse> users() {
+        return mongo.findAll(User.class).stream().map(UserResponse::from).toList();
+    }
 
-        return volunteerRepository.save(volunteer);
+    public List<FoodDonation> donations() {
+        return mongo.findAll(FoodDonation.class).stream().map(donations::effectiveStatus).toList();
+    }
+
+    public List<DonationRequest> requests() {
+        return mongo.findAll(DonationRequest.class);
+    }
+
+    public List<Delivery> deliveries() {
+        return mongo.findAll(Delivery.class);
+    }
+
+    private long count(Class<?> type, String field, String value) {
+        return mongo.count(Query.query(Criteria.where(field).is(value)), type);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> statistics() {
+        Map<String, Long> stats = new LinkedHashMap<>();
+        stats.put("totalDonors", count(User.class, "role", User.ROLE_DONOR));
+        stats.put("totalNgos", count(User.class, "role", User.ROLE_NGO));
+        stats.put("totalVolunteers", count(User.class, "role", User.ROLE_VOLUNTEER));
+        stats.put("pendingNgoVerifications", count(NGO.class, "verificationStatus", NGO.STATUS_PENDING));
+        stats.put("pendingVolunteerVerifications", count(Volunteer.class, "verificationStatus", Volunteer.STATUS_PENDING));
+        long listed = count(FoodDonation.class, "status", FoodDonation.STATUS_AVAILABLE);
+        long available = mongo.count(Query.query(Criteria.where("status").is(FoodDonation.STATUS_AVAILABLE)
+                .and("expiryDate").gt(java.time.LocalDateTime.now())), FoodDonation.class);
+        stats.put("totalDonations", mongo.count(new Query(), FoodDonation.class));
+        stats.put("availableDonations", available);
+        stats.put("claimedDonations", count(FoodDonation.class, "status", FoodDonation.STATUS_CLAIMED));
+        stats.put("completedDonations", count(FoodDonation.class, "status", FoodDonation.STATUS_COMPLETED));
+        stats.put("expiredDonations", count(FoodDonation.class, "status", FoodDonation.STATUS_EXPIRED) + listed - available);
+        stats.put("pendingRequests", count(DonationRequest.class, "status", DonationRequest.STATUS_PENDING));
+        stats.put("activeDeliveries", mongo.count(Query.query(Criteria.where("status").in(Delivery.STATUS_AVAILABLE,
+                Delivery.STATUS_ASSIGNED, Delivery.STATUS_PICKED_UP, Delivery.STATUS_IN_TRANSIT)), Delivery.class));
+        stats.put("completedDeliveries", count(Delivery.class, "status", Delivery.STATUS_DELIVERED));
+        return stats;
     }
 }

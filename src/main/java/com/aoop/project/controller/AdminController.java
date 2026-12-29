@@ -2,6 +2,11 @@
 package com.aoop.project.controller;
 
 import java.util.List;
+import java.util.Map;
+import com.aoop.project.dto.UserResponse;
+import com.aoop.project.model.FoodDonation;
+import com.aoop.project.model.DonationRequest;
+import com.aoop.project.model.Delivery;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -81,5 +86,30 @@ public class AdminController {
 
         return ResponseEntity.ok(
                 adminService.rejectVolunteer(volunteerId));
+    }
+
+    @GetMapping("/users")
+    public List<UserResponse> users() {
+        return adminService.users();
+    }
+
+    @GetMapping("/donations")
+    public List<FoodDonation> donations() {
+        return adminService.donations();
+    }
+
+    @GetMapping("/requests")
+    public List<DonationRequest> requests() {
+        return adminService.requests();
+    }
+
+    @GetMapping("/deliveries")
+    public List<Delivery> deliveries() {
+        return adminService.deliveries();
+    }
+
+    @GetMapping({"/statistics", "/stats"})
+    public Map<String, Long> statistics() {
+        return adminService.statistics();
     }
 }

@@ -1,77 +1,55 @@
-/*handles NGO registration and profile management.
-
-It will allow us to:
-- Register an NGO.
-- View all registered NGOs.
-- Find an NGO by ID.
-- Find an NGO by user ID.
-- Find NGOs by city
- */
-
 package com.aoop.project.controller;
 
-import java.util.List;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
+import com.aoop.project.dto.NGOInput;
 import com.aoop.project.model.NGO;
 import com.aoop.project.service.NGOService;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/ngos")
 public class NGOController {
+    private final NGOService profiles;
 
-    private final NGOService ngoService;
-
-    public NGOController(NGOService ngoService) {
-        this.ngoService = ngoService;
+    public NGOController(NGOService profiles) {
+        this.profiles = profiles;
     }
 
-    // Create NGO profile
     @PostMapping
-    public ResponseEntity<NGO> createNGO(@RequestBody NGO ngo) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ngoService.createNGO(ngo));
+    @ResponseStatus(HttpStatus.CREATED)
+    public NGO create(@Valid @RequestBody NGOInput input) {
+        return profiles.create(input);
     }
 
-    // Get all NGOs
-    @GetMapping
-    public ResponseEntity<List<NGO>> getAllNGOs() {
-        return ResponseEntity.ok(ngoService.getAllNGOs());
+    @GetMapping("/me")
+    public NGO mine() {
+        return profiles.mine();
     }
 
-    // Get NGO by ID
     @GetMapping("/{id}")
-    public ResponseEntity<NGO> getNGOById(@PathVariable String id) {
-        return ResponseEntity.ok(ngoService.getNGOById(id));
+    public NGO byId(@PathVariable String id) {
+        return profiles.byId(id);
     }
 
-    // Get NGO by user ID
     @GetMapping("/user/{userId}")
-    public ResponseEntity<NGO> getNGOByUserId(
-            @PathVariable String userId) {
-        return ResponseEntity.ok(ngoService.getNGOByUserId(userId));
+    public NGO byUser(@PathVariable String userId) {
+        return profiles.byUser(userId);
     }
 
-    // Get NGOs by city
+    @GetMapping
+    public List<NGO> all() {
+        return profiles.all();
+    }
+
     @GetMapping("/city/{city}")
-    public ResponseEntity<List<NGO>> getNGOsByCity(
-            @PathVariable String city) {
-        return ResponseEntity.ok(ngoService.getNGOsByCity(city));
+    public List<NGO> byCity(@PathVariable String city) {
+        return profiles.byCity(city);
     }
 
-    // Get NGOs by verification status
     @GetMapping("/status/{status}")
-    public ResponseEntity<List<NGO>> getNGOsByVerificationStatus(
-            @PathVariable String status) {
-        return ResponseEntity.ok(
-                ngoService.getNGOsByVerificationStatus(status));
+    public List<NGO> byStatus(@PathVariable String status) {
+        return profiles.byStatus(status);
     }
 }

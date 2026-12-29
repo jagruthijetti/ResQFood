@@ -1,6 +1,3 @@
-//takes user ID, user name, email, password, phone number and role as parameters and creates a user object
-
-
 package com.aoop.project.model;
 
 import org.springframework.data.annotation.Id;
@@ -19,9 +16,17 @@ public class User {
 
     private String name;
     private String email;
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String password;
     private String phone;
     private String role;
+
+    public static final java.util.Set<String> PUBLIC_ROLES =
+            java.util.Set.of(ROLE_DONOR, ROLE_NGO, ROLE_VOLUNTEER);
+
+    public String authority() {
+        return "ROLE_" + role;
+    }
 
     public User() {
     }

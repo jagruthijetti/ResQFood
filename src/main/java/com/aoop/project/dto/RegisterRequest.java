@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 public class RegisterRequest {
 
     @NotBlank(message = "Name is required")
+    @Size(max = 120)
     private String name;
 
     @NotBlank(message = "Email is required")
@@ -20,6 +21,7 @@ public class RegisterRequest {
     private String password;
 
     @NotBlank(message = "Phone is required")
+    @Pattern(regexp = "[0-9]{10}", message = "Phone must contain ten digits")
     private String phone;
 
     @NotBlank(message = "Role is required")
@@ -45,7 +47,7 @@ public class RegisterRequest {
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        this.email = email == null ? null : email.trim();
     }
 
     public String getPassword() {

@@ -1,43 +1,336 @@
+# ResQFood | VS Code REST Client | use a disposable database for write requests.
+# Run the named requests in sequence. Login credentials come from the process environment.
+# Automatic verification, including races and negative cases, is provided by mvn test.
+@baseUrl = http://localhost:8080/api
+@run = {{$processEnv RESQ_RUN}}
+@password = {{$processEnv RESQ_TEST_PASSWORD}}
+@donorEmail = donor-{{run}}@example.test
+@ngoEmail = ngo-{{run}}@example.test
+@volunteerEmail = volunteer-{{run}}@example.test
 
-@baseUrl = http://localhost:8080
-@token = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YjI4YzE2NzJkMjA1OWM0ZTEwYTIxYzgiLCJyb2xlIjoiRE9OT1IiLCJpc3MiOiJyZXNxZm9vZCIsImV4cCI6MTc5NzkxOTY2MiwiaWF0IjoxNzk3ODMzMjYyLCJlbWFpbCI6InRlc3Rkb25vckBnbWFpbC5jb20iLCJhdXRob3JpdGllcyI6WyJET05PUiJdfQ.-M7pVc1xfM-YcuLEuL8ZzDtiijIZfL_vFsaEBZCIU_I
-### REGISTER TEST DONOR
-POST http://localhost:8080/api/users/register
+### DONOR | Register (201)
+# @name donorRegistration
+POST {{baseUrl}}/users/register
 Content-Type: application/json
 
 {
-    "name": "Test Donor",
-    "email": "testdonor@gmail.com",
-    "password": "TestDonor@123",
-    "phone": "9876543210",
-    "role": "DONOR"
+  "name": "Example donor",
+  "phone": "1234567890",
+  "role": "DONOR",
+  "email": "{{donorEmail}}",
+  "password": "{{password}}"
 }
 
-
-### 2. LOGIN TEST DONOR
-POST http://localhost:8080/api/auth/login
+### DONOR | Sign in (200)
+# @name donorLogin
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-    "email": "testdonor@gmail.com",
-    "password": "TestDonor@123"
+  "email": "{{donorEmail}}",
+  "password": "{{password}}"
 }
 
+### DONOR | My account
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{donorLogin.response.body.$.token}}
 
-### 3. TEST PROTECTED API WITHOUT TOKEN
-GET {{baseUrl}}/api/donations
-
-
-### 4. TEST PROTECTED API WITH TOKEN
-GET {{baseUrl}}/api/donations
-Authorization: Bearer {{token}}
-
-
-### 5. LOGIN WITH INCORRECT PASSWORD
-POST {{baseUrl}}/api/auth/login
+### NGO | Register (201)
+# @name ngoRegistration
+POST {{baseUrl}}/users/register
 Content-Type: application/json
 
 {
-    "email": "testdonor@gmail.com",
-    "password": "WrongPassword@123"
+  "name": "Example ngo",
+  "phone": "1234567890",
+  "role": "NGO",
+  "email": "{{ngoEmail}}",
+  "password": "{{password}}"
 }
+
+### NGO | Sign in (200)
+# @name ngoLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{ngoEmail}}",
+  "password": "{{password}}"
+}
+
+### NGO | My account
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+
+### VOLUNTEER | Register (201)
+# @name volunteerRegistration
+POST {{baseUrl}}/users/register
+Content-Type: application/json
+
+{
+  "name": "Example volunteer",
+  "phone": "1234567890",
+  "role": "VOLUNTEER",
+  "email": "{{volunteerEmail}}",
+  "password": "{{password}}"
+}
+
+### VOLUNTEER | Sign in (200)
+# @name volunteerLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{volunteerEmail}}",
+  "password": "{{password}}"
+}
+
+### VOLUNTEER | My account
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### ADMIN | Separate sign-in
+# @name adminLogin
+POST {{baseUrl}}/auth/admin/login
+Content-Type: application/json
+
+{
+  "email": "{{$processEnv ADMIN_EMAIL}}",
+  "password": "{{$processEnv ADMIN_PASSWORD}}"
+}
+
+### NGO | Create pending profile
+# @name ngoProfile
+POST {{baseUrl}}/ngos
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "organizationName": "Community Kitchen",
+  "registrationNumber": "REG-{{run}}",
+  "contactPerson": "Asha",
+  "address": "Kitchen Road",
+  "city": "Pune",
+  "phone": "1234567890",
+  "email": "{{ngoEmail}}"
+}
+
+### VOLUNTEER | Create pending profile
+# @name volunteerProfile
+POST {{baseUrl}}/volunteers
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "fullName": "Ravi",
+  "phone": "1234567890",
+  "city": "Pune",
+  "address": "Market Road",
+  "availability": "AVAILABLE",
+  "vehicleType": "BICYCLE"
+}
+
+### NGO | My profile
+GET {{baseUrl}}/ngos/me
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+
+### ADMIN | All ngos
+GET {{baseUrl}}/admin/ngos
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | Pending ngos
+GET {{baseUrl}}/admin/ngos/pending
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | Approve ngo
+PUT {{baseUrl}}/admin/ngos/{{ngoProfile.response.body.$.id}}/approve
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### VOLUNTEER | My profile
+GET {{baseUrl}}/volunteers/me
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### ADMIN | All volunteers
+GET {{baseUrl}}/admin/volunteers
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | Pending volunteers
+GET {{baseUrl}}/admin/volunteers/pending
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | Approve volunteer
+PUT {{baseUrl}}/admin/volunteers/{{volunteerProfile.response.body.$.id}}/approve
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### VOLUNTEER | Set availability
+PUT {{baseUrl}}/volunteers/me/availability
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "availability": "AVAILABLE"
+}
+
+### DONOR | Offer food (201)
+# @name offer
+POST {{baseUrl}}/donations
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "foodName": "Rice",
+  "description": "Sealed portions",
+  "quantity": "10.5",
+  "foodType": "Cooked",
+  "pickupAddress": "Market Road",
+  "expiryDate": "{{$datetime \"YYYY-MM-DDTHH:mm:ss\" 2 d}}"
+}
+
+### NGO | Browse available food
+GET {{baseUrl}}/donations/available
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+
+### NGO | Submit request (201)
+# @name foodRequest
+POST {{baseUrl}}/requests
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "donationId": "{{offer.response.body.$.id}}",
+  "requestedQuantity": "10.5",
+  "message": "Community meal"
+}
+
+### DONOR | Requests on this donation
+GET {{baseUrl}}/requests/donation/{{offer.response.body.$.id}}
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+
+### DONOR | Approve and create delivery
+PUT {{baseUrl}}/requests/{{foodRequest.response.body.$.id}}/approve
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+
+### NGO | Request history
+GET {{baseUrl}}/requests
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+
+### NGO | Track delivery (use a new NGO for this sequence)
+# @name tracking
+GET {{baseUrl}}/deliveries
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+
+### VOLUNTEER | Available deliveries
+GET {{baseUrl}}/deliveries/available
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### VOLUNTEER | Accept
+PUT {{baseUrl}}/deliveries/{{tracking.response.body.$[0].id}}/accept
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### VOLUNTEER | Pickup
+PUT {{baseUrl}}/deliveries/{{tracking.response.body.$[0].id}}/pickup
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### VOLUNTEER | Transit
+PUT {{baseUrl}}/deliveries/{{tracking.response.body.$[0].id}}/transit
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### VOLUNTEER | Complete
+PUT {{baseUrl}}/deliveries/{{tracking.response.body.$[0].id}}/complete
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### DONOR | History
+GET {{baseUrl}}/donations
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+
+### DONOR | History
+GET {{baseUrl}}/donations/{{offer.response.body.$.id}}
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+
+### NGO | History
+GET {{baseUrl}}/donations/received
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+
+### VOLUNTEER | History
+GET {{baseUrl}}/deliveries
+Authorization: Bearer {{volunteerLogin.response.body.$.token}}
+
+### NGO | History
+GET {{baseUrl}}/deliveries
+Authorization: Bearer {{ngoLogin.response.body.$.token}}
+
+### DONOR | History
+GET {{baseUrl}}/deliveries
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+
+### ADMIN | users
+GET {{baseUrl}}/admin/users
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | donations
+GET {{baseUrl}}/admin/donations
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | requests
+GET {{baseUrl}}/admin/requests
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | deliveries
+GET {{baseUrl}}/admin/deliveries
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | statistics
+GET {{baseUrl}}/admin/statistics
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Missing token (401)
+GET {{baseUrl}}/admin/ngos
+
+### Wrong role (403)
+GET {{baseUrl}}/admin/ngos
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+
+### DONOR | Separate offer for editing and deletion
+# @name spare
+POST {{baseUrl}}/donations
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "foodName": "Rice",
+  "description": "Sealed portions",
+  "quantity": "10.5",
+  "foodType": "Cooked",
+  "pickupAddress": "Market Road",
+  "expiryDate": "{{$datetime \"YYYY-MM-DDTHH:mm:ss\" 2 d}}"
+}
+
+### DONOR | Update untouched offer
+PUT {{baseUrl}}/donations/{{spare.response.body.$.id}}
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "foodName": "Rice",
+  "description": "Sealed portions",
+  "quantity": "12",
+  "foodType": "Cooked",
+  "pickupAddress": "Market Road",
+  "expiryDate": "{{$datetime \"YYYY-MM-DDTHH:mm:ss\" 2 d}}"
+}
+
+### DONOR | Delete untouched offer (204)
+DELETE {{baseUrl}}/donations/{{spare.response.body.$.id}}
+Authorization: Bearer {{donorLogin.response.body.$.token}}
+
+### ADMIN | Alternative to approval, pending only
+PUT {{baseUrl}}/admin/ngos/{{ngoProfile.response.body.$.id}}/reject
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### ADMIN | Alternative to approval, pending only
+PUT {{baseUrl}}/admin/volunteers/{{volunteerProfile.response.body.$.id}}/reject
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### DONOR | Alternative to approval, pending only
+PUT {{baseUrl}}/requests/{{foodRequest.response.body.$.id}}/reject
+Authorization: Bearer {{donorLogin.response.body.$.token}}

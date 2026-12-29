@@ -17,6 +17,10 @@ public interface DonationRequestRepository
 
     List<DonationRequest> findByDonationId(String donationId);
 
+    boolean existsByDonationId(String donationId);
+
+    boolean existsByDonationIdAndStatus(String donationId, String status);
+
     boolean existsByDonationIdAndNgoIdAndStatus(
             String donationId,
             String ngoId,

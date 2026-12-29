@@ -1,69 +1,36 @@
-
 package com.aoop.project.controller;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.*;
 
 import com.aoop.project.dto.LoginRequest;
 import com.aoop.project.model.User;
-import com.aoop.project.repository.UserRepository;
 import com.aoop.project.service.JwtService;
-
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
+import com.aoop.project.service.UserService;
+import jakarta.validation.Valid;
+import java.util.Map;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+    private final UserService users;
+    private final JwtService jwt;
 
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
-
-    public AuthController(
-            UserRepository userRepository,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
-
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
+    public AuthController(UserService users, JwtService jwt) {
+        this.users = users;
+        this.jwt = jwt;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(
-            @RequestBody LoginRequest loginRequest) {
+    public Map<String, String> login(@Valid @RequestBody LoginRequest request) {
+        return response(users.login(request, false));
+    }
 
-        User user = userRepository.findByEmail(
-                loginRequest.getEmail().trim().toLowerCase())
-                .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.UNAUTHORIZED,
-                                "Invalid email or password"));
+    @PostMapping("/admin/login")
+    public Map<String, String> adminLogin(@Valid @RequestBody LoginRequest request) {
+        return response(users.login(request, true));
+    }
 
-        if (!passwordEncoder.matches(
-                loginRequest.getPassword(), user.getPassword())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Invalid email or password");
-        }
-
-        String token = jwtService.generateToken(user);
-
-        Map<String, Object> response = new LinkedHashMap<>();
-
-        response.put("message", "Login successful");
-        response.put("token", token);
-        response.put("id", user.getId());
-        response.put("name", user.getName());
-        response.put("email", user.getEmail());
-        response.put("role", user.getRole());
-
-        return ResponseEntity.ok(response);
+    private Map<String, String> response(User user) {
+        return Map.of("message", "Login successful", "token", jwt.generateToken(user),
+                "id", user.getId(), "name", user.getName(), "email", user.getEmail(), "role", user.getRole());
     }
 }
